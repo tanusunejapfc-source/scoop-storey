@@ -1288,27 +1288,61 @@ export default function AdminPanel({
     soundFX.playPop(500);
   };
 
+  const getNewProductTemplate = (categoryName) => {
+    const cat = String(categoryName || '').toLowerCase().trim();
+    if (cat === 'pendants & chains' || cat === 'bracelets' || cat === 'anklets') {
+      return {
+        description: 'Aesthetic Kawaii jewelry hand-selected for Scoop Storey.',
+        specifications: {
+          'Material': 'Anti-Tarnish Alloy',
+          'Finish': '18K Gold Plated',
+          'Packaging': 'Velvet Gift Card'
+        },
+        includes: ['Anti-Tarnish Plating', 'Gift Display Box', 'Prepaid Shipping']
+      };
+    }
+    if (cat === 'combos' || cat === 'bottles & mugs') {
+      return {
+        description: 'Cute Kawaii aesthetic hydration & sipper item — leak-proof, reusable, and perfect for everyday use or gifting.',
+        specifications: {
+          'Material': 'BPA-Free Food-Grade Polymer / Glass',
+          'Design': 'Leak-Proof Everyday Aesthetic Edition',
+          'Care': 'Reusable & Easy to Clean (Hand Wash Recommended)',
+          'Packaging': 'Bubble-Wrapped Protective Gift Packaging'
+        },
+        includes: ['Leak-Proof Protective Lid', 'Bubble-Wrapped Safe Packaging', 'Free Delivery on Orders ₹499+']
+      };
+    }
+    return {
+      description: `Handpicked cute aesthetic ${categoryName || 'Scoop Storey'} curation.`,
+      specifications: {
+        'Edition': 'Scoop Storey Curated Collection',
+        'Ideal For': 'Everyday Aesthetic & Gifting',
+        'Packaging': 'Bubble-Wrapped Cute Gift Packaging'
+      },
+      includes: ['Quality Checked Before Dispatch', 'Cute Gift-Ready Packaging', 'Free Delivery on Orders ₹499+']
+    };
+  };
+
   const handleStartNew = () => {
     const newId = `custom-item-${Date.now().toString().slice(-6)}`;
+    const defaultCat = 'Pendants & Chains';
+    const tpl = getNewProductTemplate(defaultCat);
     setFormData({
       id: newId,
       name: '',
-      category: 'Pendants & Chains',
+      category: defaultCat,
       priceINR: 199,
       badge: 'New Arrival ✨',
-      description: 'Aesthetic Kawaii jewelry hand-selected for Scoop Storey.',
+      description: tpl.description,
       image: '/images/pendants.webp',
       images: ['/images/pendants.webp', '/images/asmr-packing.webp'],
       colors: [
         { name: '18K Yellow Gold', hex: '#E5C158', image: null },
         { name: 'Rose Gold', hex: '#E0A899', image: null }
       ],
-      specifications: {
-        'Material': 'Anti-Tarnish Alloy',
-        'Finish': '18K Gold Plated',
-        'Packaging': 'Velvet Gift Card'
-      },
-      includes: ['Anti-Tarnish Plating', 'Gift Display Box', 'Prepaid Shipping'],
+      specifications: tpl.specifications,
+      includes: tpl.includes,
       inStock: true
     });
     setActiveTab('new');
@@ -3470,7 +3504,26 @@ export default function AdminPanel({
                       </div>
                       <select
                         value={formData.category}
-                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                        onChange={(e) => {
+                          const nextCat = e.target.value;
+                          setFormData((prev) => {
+                            if (activeTab !== 'new') {
+                              return { ...prev, category: nextCat };
+                            }
+                            const prevTpl = getNewProductTemplate(prev.category);
+                            const nextTpl = getNewProductTemplate(nextCat);
+                            const specsUntouched = JSON.stringify(prev.specifications || {}) === JSON.stringify(prevTpl.specifications);
+                            const includesUntouched = JSON.stringify(prev.includes || []) === JSON.stringify(prevTpl.includes);
+                            const descUntouched = !prev.description || prev.description === prevTpl.description;
+                            return {
+                              ...prev,
+                              category: nextCat,
+                              specifications: specsUntouched ? nextTpl.specifications : prev.specifications,
+                              includes: includesUntouched ? nextTpl.includes : prev.includes,
+                              description: descUntouched ? nextTpl.description : prev.description
+                            };
+                          });
+                        }}
                         className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-neutral-900 border border-pink-200 dark:border-neutral-700 focus:outline-none focus:ring-1 focus:ring-pink-400"
                       >
                         {allCategoryNames.map(c => (

@@ -1020,7 +1020,9 @@ export default function ProductDetailPage({
                       ))
                     ) : (
                       <div className="text-neutral-500 text-xs py-2">
-                        Anti-tarnish water-resistant finish, lightweight daily wear, skin-safe.
+                        {['Pendants & Chains', 'Bracelets', 'Anklets'].includes(product?.category)
+                          ? 'Anti-tarnish water-resistant finish, lightweight daily wear, skin-safe.'
+                          : 'Handpicked Scoop Storey quality curation, protective bubble-wrapped packaging, pan-India dispatch.'}
                       </div>
                     )}
                   </div>
