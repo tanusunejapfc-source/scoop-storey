@@ -831,8 +831,10 @@ export const PRODUCTS = [
     "images": [
       "/images/scoop-bowl.webp"
     ],
-    "description": "Cute Water Bottle - Labubu Edition\n\nSuper cute transparent pink bottle with fun cartoon print.\nEasy straw sipper - just flip & drink.\nLeak-proof, lightweight & easy to carry.\nPerfect for school, college, gym & travel.\n\nStay Hydrated, Stay Cute!",
-    "includes": [],
+    "description": "Cute Water Bottle - Labubu Edition (750 ml)\n\nSuper cute transparent bottle with fun cartoon print and generous 750 ml capacity.\nEasy straw sipper - just flip & drink.\nLeak-proof, lightweight & easy to carry.\nPerfect for school, college, gym & travel.\n\nStay Hydrated, Stay Cute!",
+    "includes": [
+      "1x Labubu Edition Flip-Straw Water Bottle (750 ml)"
+    ],
     "colors": [
       {
         "hex": "#f291e7",
@@ -855,7 +857,11 @@ export const PRODUCTS = [
         "image": null
       }
     ],
-    "specifications": {},
+    "specifications": {
+      "Capacity": "750 ml",
+      "Material": "BPA-Free Food-Grade Water Bottle",
+      "Lid Design": "Leak-Proof Flip-Top Straw Lid"
+    },
     "inStock": true
   },
   {
@@ -1085,8 +1091,10 @@ export const PRODUCTS = [
     "images": [
       "/images/scoop-bowl.webp"
     ],
-    "description": "Bunny Sip Mug\n\nGlass Mug+ Cute Bunny Lid + Straw Lid.\nLeak Proof, BPA Free & Easy to Carry.\nYour Cutest Sip Partner!",
-    "includes": [],
+    "description": "Bunny Sip Mug (300 ml)\n\nCompact 300 ml Glass Mug + Cute Bunny Lid + Straw Lid with soft silicone grip.\nLeak Proof, BPA Free & Easy to Carry.\nYour Cutest Sip Partner!",
+    "includes": [
+      "1x Bunny Ear Glass Sipper Mug (300 ml)"
+    ],
     "colors": [
       {
         "hex": "#f564b1",
@@ -1104,7 +1112,11 @@ export const PRODUCTS = [
         "image": "/images/scoop-bowl.webp"
       }
     ],
-    "specifications": {},
+    "specifications": {
+      "Capacity": "300 ml",
+      "Material": "Thick Glass Mug with Ribbed Silicone Grip Sleeve",
+      "Lid Design": "Gold Bunny Ear Straw Sipper Lid"
+    },
     "inStock": true
   },
   {

@@ -696,6 +696,36 @@ export default function ProductDetailPage({
                   <span>Add ₹{amountForFreeShipping} more for <strong>FREE Shipping</strong> across India</span>
                 </p>
               )}
+
+              {/* Size & Capacity Highlights Banner (for bottles, mugs & combos) */}
+              {(product.specifications?.['Big Bottle Capacity'] ||
+                product.specifications?.['Small Mug Capacity'] ||
+                product.specifications?.['Capacity'] ||
+                /bottle.*mug|bottle and mug/i.test(product.name || '')) && (
+                <div className="mt-2 p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/50 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200 flex-wrap">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-neutral-900 border border-rose-200/80 text-[11px] font-bold text-[#B81D24] dark:text-rose-300">
+                      {product.specifications?.['Big Bottle Capacity'] || product.specifications?.['Small Mug Capacity']
+                        ? `Big Bottle: 750 ml • Small Mug: 300 ml`
+                        : product.specifications?.['Capacity']
+                        ? `Capacity: ${product.specifications['Capacity']}`
+                        : 'Big Bottle: 750 ml • Small Mug: 300 ml'}
+                    </span>
+                  </div>
+                  {images.some(img => img.includes('bottle-mug-size-guide')) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const guideImg = images.find(img => img.includes('bottle-mug-size-guide'));
+                        if (guideImg) setDetailLightboxImg(guideImg);
+                      }}
+                      className="text-[11px] font-bold text-[#B81D24] dark:text-rose-400 hover:underline cursor-pointer shrink-0"
+                    >
+                      Size Guide Photo →
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* 3. CLEAN COLOR / VARIANT SELECTOR (ZERO TRUNCATION) */}
