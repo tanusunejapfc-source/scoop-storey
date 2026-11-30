@@ -699,8 +699,8 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* FLOATING WHATSAPP SUPPORT WIDGET */}
-      <FloatingWhatsApp />
+      {/* FLOATING WHATSAPP SUPPORT WIDGET (hidden on mobile during ProductDetailPage so it never covers variants) */}
+      <FloatingWhatsApp hideOnMobile={Boolean(selectedProduct)} />
 
       {/* RECENT VERIFIED PURCHASES / SOCIAL PROOF TOAST */}
       {!isCartOpen && (

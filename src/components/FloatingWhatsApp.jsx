@@ -10,7 +10,7 @@ const QUICK_PROMPTS = [
   { label: '💬 General Inquiry', text: 'Hi Tanu! I have a question about Scoop Storey products.' }
 ];
 
-export default function FloatingWhatsApp() {
+export default function FloatingWhatsApp({ hideOnMobile = false }) {
   const [isOpen, setIsOpen] = useState(false);
   const [customMsg, setCustomMsg] = useState('');
 
@@ -34,7 +34,7 @@ export default function FloatingWhatsApp() {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 select-none">
+    <div className={`${hideOnMobile ? 'hidden sm:block ' : ''}fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 select-none`}>
       {/* Expanded Chat Box Popup */}
       {isOpen && (
         <div 
