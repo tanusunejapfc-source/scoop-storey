@@ -29,6 +29,44 @@ import { MYSTERY_SCOOP_CATEGORIES } from '../data/storeData';
 
 const JEWELRY_CATEGORIES = new Set(['Pendants & Chains', 'Bracelets', 'Anklets']);
 
+const COLOR_TOKEN_MAP = {
+  pink: '#F472B6',
+  'baby pink': '#F9A8D4',
+  rose: '#FB7185',
+  green: '#34D399',
+  'sea green': '#2DD4BF',
+  mint: '#6EE7B7',
+  blue: '#60A5FA',
+  'sky blue': '#38BDF8',
+  biege: '#F3E5D0',
+  beige: '#F3E5D0',
+  cream: '#FFF5E1',
+  lavender: '#A78BFA',
+  purple: '#9333EA',
+  peach: '#FDBA74',
+  yellow: '#FACC15',
+  gold: '#E5C158',
+  silver: '#CBD5E1',
+  white: '#FFFFFF',
+  black: '#1F2937',
+  red: '#EF4444'
+};
+
+/** Resolves single or slash-separated dual-tone shade names into a CSS background fill. */
+function getColorSwatchBackground(color) {
+  const fallback = color?.hex || '#E5C158';
+  const rawName = (color?.name || '').trim().toLowerCase();
+  const parts = rawName.split('/').map(s => s.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const first = COLOR_TOKEN_MAP[parts[0]] || fallback;
+    const second = COLOR_TOKEN_MAP[parts[1]];
+    if (second) {
+      return `linear-gradient(135deg, ${first} 50%, ${second} 50%)`;
+    }
+  }
+  return fallback;
+}
+
 export default function ProductDetailPage({
   product,
   onClose,
@@ -728,70 +766,98 @@ export default function ProductDetailPage({
               )}
             </div>
 
-            {/* 3. CLEAN COLOR / VARIANT SELECTOR (ZERO TRUNCATION) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-stone-600 dark:text-stone-300 uppercase tracking-wider text-[11px]">
+            {/* 3. COMPACT CREATIVE COLOR / VARIANT STUDIO PALETTE */}
+            {colors.length === 1 ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/90 dark:bg-neutral-900/75 border border-stone-200/80 dark:border-neutral-800 shadow-2xs">
+                <span className="font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider text-[11px]">
                   Color / Finish
                 </span>
-                <span className="font-bold text-[#B81D24] dark:text-pink-400">
-                  {selectedColor?.name || colors[0]?.name}
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50/90 dark:bg-neutral-800 border border-[#B81D24]/20 text-xs font-bold text-[#B81D24] dark:text-pink-300">
+                  <span
+                    className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                    style={{ background: getColorSwatchBackground(selectedColor || colors[0]) }}
+                  />
+                  <span>{selectedColor?.name || colors[0]?.name}</span>
                 </span>
               </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-white/90 dark:bg-neutral-900/75 border border-stone-200/80 dark:border-neutral-800 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-stone-600 dark:text-stone-300 uppercase tracking-wider text-[11px]">
+                      Color / Finish
+                    </span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-stone-100 dark:bg-neutral-800 text-stone-500 dark:text-stone-400">
+                      {colors.length} shades
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50/90 dark:bg-neutral-800 border border-[#B81D24]/25 text-[11px] font-bold text-[#B81D24] dark:text-pink-300 shadow-2xs max-w-[55%]">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                      style={{ background: getColorSwatchBackground(selectedColor || colors[0]) }}
+                    />
+                    <span className="truncate">{selectedColor?.name || colors[0]?.name}</span>
+                  </span>
+                </div>
 
-              <div className="flex flex-wrap gap-2">
-                {colors.map((c, i) => {
-                  const isSelected = (selectedColor?.name || colors[0]?.name) === c.name;
-                  const colorTargetIdx = findImageIndexForColor(c);
-                  const colorThumb = c.image || (colorTargetIdx !== -1 ? images[colorTargetIdx] : null);
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleSelectColor(c)}
-                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border transition-all cursor-pointer text-left ${
-                        isSelected
-                          ? 'border-[#B81D24] bg-white dark:bg-neutral-900 shadow-xs ring-1 ring-[#B81D24]/30'
-                          : 'border-stone-200 dark:border-neutral-700 bg-white/80 dark:bg-neutral-900/60 hover:border-stone-300'
-                      }`}
-                    >
-                      {colorThumb ? (
-                        <div className="relative w-6 h-6 rounded-lg overflow-hidden border border-stone-200 shrink-0 bg-stone-100">
-                          <img
-                            src={colorThumb}
-                            alt={c.name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                          <span
-                            className="absolute bottom-0 right-0 w-2 h-2 rounded-full border border-white"
-                            style={{ backgroundColor: c.hex }}
-                          />
-                        </div>
-                      ) : (
-                        <span
-                          className="w-4 h-4 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: c.hex }}
-                        />
-                      )}
-                      <span
-                        className={`text-xs font-semibold whitespace-nowrap ${
-                          isSelected ? 'text-[#B81D24] dark:text-pink-300' : 'text-stone-700 dark:text-stone-200'
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                  {colors.map((c, i) => {
+                    const isSelected = (selectedColor?.name || colors[0]?.name) === c.name;
+                    const colorTargetIdx = findImageIndexForColor(c);
+                    const colorThumb = c.image || (colorTargetIdx !== -1 ? images[colorTargetIdx] : null);
+                    const swatchFill = getColorSwatchBackground(c);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleSelectColor(c)}
+                        title={c.name}
+                        aria-label={`Select shade ${c.name}`}
+                        aria-pressed={isSelected}
+                        className={`group relative w-[38px] h-[38px] sm:w-11 sm:h-11 rounded-xl p-0.5 transition-all cursor-pointer shrink-0 ${
+                          isSelected
+                            ? 'ring-2 ring-[#B81D24] ring-offset-2 ring-offset-white dark:ring-offset-neutral-900 bg-white dark:bg-neutral-800 scale-105 shadow-sm z-10'
+                            : 'border border-stone-200 dark:border-neutral-700 bg-white/80 dark:bg-neutral-900/60 hover:border-stone-400 hover:scale-105 opacity-90 hover:opacity-100'
                         }`}
                       >
-                        {c.name}
-                      </span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#B81D24] dark:text-pink-400 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
+                        <div
+                          className="w-full h-full rounded-[9px] overflow-hidden relative"
+                          style={{ background: swatchFill }}
+                        >
+                          {colorThumb && (
+                            <>
+                              <img
+                                src={colorThumb}
+                                alt={c.name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                              <span
+                                className="absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full border border-white shadow-xs"
+                                style={{ background: swatchFill }}
+                              />
+                            </>
+                          )}
+                        </div>
+
+                        {isSelected && (
+                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#B81D24] text-white border border-white dark:border-neutral-900 flex items-center justify-center shadow-xs">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
+
+                        <span className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-stone-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md z-20">
+                          {c.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 4. DESKTOP QUANTITY & PRIMARY ADD TO BAG + SECONDARY ACTIONS */}
             <div className="space-y-2.5 pt-1">
