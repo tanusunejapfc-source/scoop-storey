@@ -36,7 +36,7 @@ import { lookupPincode } from '../utils/pincodeApi';
 import { saveOrderToStore } from '../utils/orderStore';
 import { dispatchAllOrderNotifications } from '../utils/notificationService';
 import { trackCheckoutStarted, trackOrderCompleted } from '../utils/analyticsTelemetry';
-import { usePaymentSettings, calculatePaymentBreakdown, getQrDisplayUrl } from '../utils/paymentStore';
+import { getPaymentSettings, usePaymentSettings, calculatePaymentBreakdown, getQrDisplayUrl } from '../utils/paymentStore';
 import { DEFAULT_PRODUCTS } from '../utils/productStore';
 import { removeItemsFromWishlist } from '../utils/wishlistStore';
 import { fetchDiscountsFromCloud } from './admin/AdminDiscountsCMS';
@@ -51,6 +51,13 @@ const INDIAN_STATES = [
   'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
   'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
 ];
+
+function getDefaultPaymentMode(settings = {}) {
+  if (settings?.prepaidEnabled !== false) return 'full_prepaid';
+  if (settings?.partialCodEnabled) return 'partial_cod';
+  if (settings?.fullCodEnabled !== false) return 'full_cod';
+  return 'full_prepaid';
+}
 
 export default function CartDrawer({
   isOpen,
@@ -102,7 +109,7 @@ export default function CartDrawer({
   // Payment Settings & Checkout Step
   const { settings: paymentSettings } = usePaymentSettings();
   const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'address' | 'payment' | 'upi_payment'
-  const [paymentMode, setPaymentMode] = useState('full_cod'); // 'full_cod' | 'full_prepaid' | 'partial_cod'
+  const [paymentMode, setPaymentMode] = useState(() => getDefaultPaymentMode(getPaymentSettings())); // 'full_prepaid' | 'partial_cod' | 'full_cod'
   const [currentOrderId, setCurrentOrderId] = useState('');
   const [upiRefError, setUpiRefError] = useState('');
   const [paymentScreenshot, setPaymentScreenshot] = useState(null);
@@ -665,6 +672,25 @@ Maine bag me items select kar liye hain. Please delivery address & payment detai
     window.open(`https://wa.me/918199922653?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
+  // Persists an order, clears transient checkout state, and resets payment mode to default (Prepaid)
+  const finalizeSubmittedOrder = (cleanItems, newOrder) => {
+    saveOrderToStore(newOrder);
+    trackOrderCompleted(newOrder);
+    dispatchAllOrderNotifications(newOrder);
+
+    onClearCart();
+    removeItemsFromWishlist(cleanItems.map(item => item.id));
+    setAppliedCoupon(null);
+    setAppliedDiscount(0);
+    setPromoCode('');
+    setPromoMessage('');
+    setPaymentScreenshot(null);
+    setCurrentOrderId('');
+    setPaymentMode(getDefaultPaymentMode(paymentSettings));
+    setOrderCompleteData(newOrder);
+    setCheckoutStep('cart');
+  };
+
   // 1-Tap Cash on Delivery Order Placement (Zero Advance Required!)
   const handleConfirmFullCodOrder = () => {
     if (!hasItems) {
@@ -735,18 +761,7 @@ Maine bag me items select kar liye hain. Please delivery address & payment detai
       additionalNotes: additionalNotes.trim() || null
     };
 
-    saveOrderToStore(newOrder);
-    trackOrderCompleted(newOrder);
-    dispatchAllOrderNotifications(newOrder);
-
-    onClearCart();
-    removeItemsFromWishlist(cleanItems.map(item => item.id));
-    setAppliedCoupon(null);
-    setAppliedDiscount(0);
-    setPromoCode('');
-    setPromoMessage('');
-    setOrderCompleteData(newOrder);
-    setCheckoutStep('cart');
+    finalizeSubmittedOrder(cleanItems, newOrder);
 
     const orderItemsSummary = cleanItems
       .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
@@ -841,18 +856,7 @@ Mera address verified hai. Please parcel pack karke dispatch kar dijiye! ✨`;
       additionalNotes: additionalNotes.trim() || null
     };
 
-    saveOrderToStore(newOrder);
-    trackOrderCompleted(newOrder);
-    dispatchAllOrderNotifications(newOrder);
-
-    onClearCart();
-    removeItemsFromWishlist(cleanItems.map(item => item.id));
-    setAppliedCoupon(null);
-    setAppliedDiscount(0);
-    setPromoCode('');
-    setPromoMessage('');
-    setOrderCompleteData(newOrder);
-    setCheckoutStep('cart');
+    finalizeSubmittedOrder(cleanItems, newOrder);
 
     const orderItemsSummary = cleanItems
       .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
@@ -947,22 +951,8 @@ Maine delivery details enter kar di hain. Please payment method confirm karke pa
       additionalNotes: additionalNotes.trim() || null
     };
 
-    // 1. Save to persistent order store & Railway PostgreSQL immediately (Captures all customer details!)
-    saveOrderToStore(newOrder);
-    trackOrderCompleted(newOrder);
-    dispatchAllOrderNotifications(newOrder);
-
-    // 2. Clear cart & remove ordered items from wishlist
-    onClearCart();
-    removeItemsFromWishlist(cleanItems.map(item => item.id));
-    setAppliedCoupon(null);
-    setAppliedDiscount(0);
-    setPromoCode('');
-    setPromoMessage('');
-
-    // 3. Set order complete modal data
-    setOrderCompleteData(newOrder);
-    setCheckoutStep('cart');
+    // Persist order and reset transient checkout state (including Prepaid default for future orders)
+    finalizeSubmittedOrder(cleanItems, newOrder);
 
     // 4. Send on WhatsApp
     const orderItemsSummary = cleanItems
@@ -1928,7 +1918,7 @@ ${closingUserMsg}`;
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                      <span>Subtotal ({totalItemCount} items)</span>
+                      <span>Subtotal ({totalItemCount} {totalItemCount === 1 ? 'item' : 'items'})</span>
                       <span className="font-semibold text-neutral-800 dark:text-neutral-200">₹{subtotalINR}</span>
                     </div>
 
@@ -2635,7 +2625,7 @@ ${closingUserMsg}`;
               {/* Pricing Breakdown */}
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-neutral-500 dark:text-neutral-400">
-                  <span>Subtotal ({totalItemCount} items)</span>
+                  <span>Subtotal ({totalItemCount} {totalItemCount === 1 ? 'item' : 'items'})</span>
                   <span className="font-semibold text-neutral-800 dark:text-neutral-200">₹{subtotalINR}</span>
                 </div>
                 {discountAmountINR > 0 && (

@@ -63,4 +63,17 @@ check(
   productPage.includes('Back to Home')
 );
 
-console.log('\nAll 15/15 3-Step Checkout & Meta Ads Routing Verification Tests PASSED!');
+// 11. Default Prepaid payment mode & SocialProofToast removal
+const paymentStore = fs.readFileSync('src/utils/paymentStore.js', 'utf8');
+check(
+  '16. Default payment mode is 100% Prepaid (full_prepaid)',
+  !drawer.includes("useState('full_cod')") &&
+  drawer.includes('getDefaultPaymentMode(getPaymentSettings())') &&
+  paymentStore.includes("paymentMode = 'full_prepaid'")
+);
+check(
+  '17. SocialProofToast purchase popup notifications removed from App.jsx',
+  !app.includes('SocialProofToast')
+);
+
+console.log('\nAll 17/17 3-Step Checkout, Prepaid Default & Notification Removal Tests PASSED!');

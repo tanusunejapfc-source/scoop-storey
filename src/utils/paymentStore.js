@@ -197,7 +197,7 @@ export function buildAppUpiUri(app, { upiId, payeeName, amount, orderId }) {
 /**
  * Calculates payment split between Immediate UPI Pay and Balance on Delivery (Full COD or Partial COD)
  */
-export function calculatePaymentBreakdown(totalINR, paymentMode = 'full_cod', settings = {}) {
+export function calculatePaymentBreakdown(totalINR, paymentMode = 'full_prepaid', settings = {}) {
   const mergedSettings = { ...DEFAULT_PAYMENT_SETTINGS, ...settings };
   const baseOrderTotal = Math.max(0, Number(totalINR || 0));
 

@@ -5,7 +5,6 @@ import BoutiqueHero from './components/BoutiqueHero';
 import ProductCatalog from './components/ProductCatalog';
 import Footer from './components/Footer';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
-import SocialProofToast from './components/SocialProofToast';
 import ScoopMachineSkeleton from './components/ScoopMachineSkeleton';
 import { useStoreProducts } from './utils/productStore';
 import { categoryToSlug, slugToCategory } from './data/storeData';
@@ -701,14 +700,6 @@ export default function App() {
 
       {/* FLOATING WHATSAPP SUPPORT WIDGET (hidden on mobile during ProductDetailPage so it never covers variants) */}
       <FloatingWhatsApp hideOnMobile={Boolean(selectedProduct)} />
-
-      {/* RECENT VERIFIED PURCHASES / SOCIAL PROOF TOAST */}
-      {!isCartOpen && (
-        <SocialProofToast
-          products={products}
-          onSelectProduct={handleSelectProduct}
-        />
-      )}
 
       {/* FOOTER */}
       <Footer 
