@@ -935,25 +935,25 @@ export default function ProductDetailPage({
               </div>
 
               {/* Accordion 2: Specifications */}
-              {specEntries.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => toggleSection('specs')}
-                    className="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer hover:bg-stone-50/60 dark:hover:bg-neutral-800/40 transition"
-                  >
-                    <span className="font-display font-bold text-xs sm:text-sm text-stone-900 dark:text-white">
-                      Product Specifications
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${
-                        openSections.specs ? 'rotate-180 text-[#B81D24]' : ''
-                      }`}
-                    />
-                  </button>
-                  {openSections.specs && (
-                    <div className="px-4 pb-4 space-y-1.5 text-xs animate-fadeIn">
-                      {specEntries.map(([k, v], i) => (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => toggleSection('specs')}
+                  className="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer hover:bg-stone-50/60 dark:hover:bg-neutral-800/40 transition"
+                >
+                  <span className="font-display font-bold text-xs sm:text-sm text-stone-900 dark:text-white">
+                    Product Specifications
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${
+                      openSections.specs ? 'rotate-180 text-[#B81D24]' : ''
+                    }`}
+                  />
+                </button>
+                {openSections.specs && (
+                  <div className="px-4 pb-4 space-y-1.5 text-xs animate-fadeIn">
+                    {specEntries.length > 0 ? (
+                      specEntries.map(([k, v], i) => (
                         <div
                           key={i}
                           className="flex justify-between gap-4 py-1.5 border-b border-stone-100 dark:border-neutral-800 last:border-b-0"
@@ -961,11 +961,17 @@ export default function ProductDetailPage({
                           <span className="font-medium text-stone-500 dark:text-stone-400 shrink-0">{k}</span>
                           <span className="font-semibold text-stone-800 dark:text-stone-200 text-right">{v}</span>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+                      ))
+                    ) : (
+                      <div className="text-stone-600 dark:text-stone-300 text-xs py-1 leading-relaxed">
+                        {isJewelry
+                          ? 'Anti-tarnish water-resistant finish, lightweight daily wear, skin-safe.'
+                          : 'Handpicked Scoop Storey quality curation, protective bubble-wrapped packaging, pan-India dispatch.'}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Accordion 3: What's Included */}
               {Array.isArray(product.includes) && product.includes.length > 0 && (
