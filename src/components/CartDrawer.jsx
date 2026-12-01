@@ -67,7 +67,8 @@ export default function CartDrawer({
   onRemoveItem,
   onClearCart,
   onAddToCart,
-  catalogProducts = []
+  catalogProducts = [],
+  initialStep = 'cart'
 }) {
   const [promoCode, setPromoCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState(0);
@@ -108,8 +109,19 @@ export default function CartDrawer({
 
   // Payment Settings & Checkout Step
   const { settings: paymentSettings } = usePaymentSettings();
-  const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'address' | 'payment' | 'upi_payment'
+  const [checkoutStep, setCheckoutStep] = useState(() => (
+    initialStep === 'address' && cartItems.length > 0 ? 'address' : 'cart'
+  )); // 'cart' | 'address' | 'payment' | 'upi_payment'
   const [paymentMode, setPaymentMode] = useState(() => getDefaultPaymentMode(getPaymentSettings())); // 'full_prepaid' | 'partial_cod' | 'full_cod'
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialStep === 'address' && cartItems.length > 0) {
+      setCheckoutStep('address');
+    } else if (initialStep === 'cart' && !orderCompleteData) {
+      setCheckoutStep('cart');
+    }
+  }, [isOpen, initialStep]);
   const [currentOrderId, setCurrentOrderId] = useState('');
   const [upiRefError, setUpiRefError] = useState('');
   const [paymentScreenshot, setPaymentScreenshot] = useState(null);

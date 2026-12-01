@@ -78,6 +78,7 @@ export default function App() {
 
   const [isDark, setIsDark] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [requestedCheckoutStep, setRequestedCheckoutStep] = useState('cart');
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
@@ -385,13 +386,6 @@ export default function App() {
     };
   }, [activeCollection]);
 
-  // Track product views for analytics telemetry
-  useEffect(() => {
-    if (selectedProduct) {
-      trackPageView(`/product/${selectedProduct.id}`, selectedProduct.name);
-    }
-  }, [selectedProduct]);
-
   // Unified Category Navigation handler
   const handleSelectCategory = (category) => {
     hasInternalNavRef.current = true;
@@ -489,7 +483,7 @@ export default function App() {
   };
 
   // Cart operations with color variant support
-  const handleAddToCart = (product) => {
+  const addItemToCartState = (product) => {
     trackAddToCart(product, product.qty || 1);
     const colorSuffix = product.selectedColor ? `-${product.selectedColor}` : '';
     const itemKey = `${product.id}${colorSuffix}`;
@@ -499,23 +493,33 @@ export default function App() {
       const existing = prev.find(item => (item.cartKey || item.id) === itemKey);
       if (existing) {
         return prev.map(item =>
-          (item.cartKey || item.id) === itemKey 
-            ? { ...item, qty: item.qty + addQuantity, image: product.image || item.image } 
+          (item.cartKey || item.id) === itemKey
+            ? { ...item, qty: item.qty + addQuantity, image: product.image || item.image }
             : item
         );
       }
       return [
-        ...prev, 
-        { 
-          ...product, 
-          cartKey: itemKey, 
+        ...prev,
+        {
+          ...product,
+          cartKey: itemKey,
           qty: addQuantity,
           image: product.image || (product.images?.[0] || '/images/deluxe-giftbox.webp')
         }
       ];
     });
+  };
 
-    // Automatically open the side drawer when customer adds product to cart
+  const handleAddToCart = (product) => {
+    addItemToCartState(product);
+    setRequestedCheckoutStep('cart');
+    setIsCartOpen(true);
+    soundFX.playSuccess();
+  };
+
+  const handleBuyNow = (product) => {
+    addItemToCartState(product);
+    setRequestedCheckoutStep('address');
     setIsCartOpen(true);
     soundFX.playSuccess();
   };
@@ -547,6 +551,16 @@ export default function App() {
   const isResolvingDirectProduct = Boolean(pendingProductId && !effectiveSelectedProduct && isCloudLoading);
   const isResolvingDirectCollection = Boolean(pendingCollectionSlug && !effectiveActiveCollection && isCloudLoading);
 
+  // Track product views for analytics telemetry & Meta Pixel ViewContent
+  useEffect(() => {
+    if (effectiveSelectedProduct) {
+      trackPageView(`/product/${effectiveSelectedProduct.id}`, effectiveSelectedProduct.name, {
+        id: effectiveSelectedProduct.id,
+        priceINR: effectiveSelectedProduct.priceINR || effectiveSelectedProduct.price
+      });
+    }
+  }, [effectiveSelectedProduct]);
+
   const productLoadingFallback = (
     <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3">
       <div className="w-8 h-8 border-3 border-pink-500 border-t-transparent rounded-full animate-spin" />
@@ -561,7 +575,10 @@ export default function App() {
       {/* Navigation */}
       <Navbar
         cartCount={totalCartCount}
-        onOpenCart={() => setIsCartOpen(true)}
+        onOpenCart={() => {
+          setRequestedCheckoutStep('cart');
+          setIsCartOpen(true);
+        }}
         isDark={isDark}
         onToggleTheme={() => setIsDark(!isDark)}
         onOpenAdmin={() => {
@@ -595,6 +612,7 @@ export default function App() {
               onOpenReviewModal={handleOpenReviewModal}
               onClose={handleCloseProduct}
               onAddToCart={handleAddToCart}
+              onBuyNow={handleBuyNow}
               onSelectProduct={handleSelectProduct}
             />
           </Suspense>
@@ -704,13 +722,17 @@ export default function App() {
         <Suspense fallback={null}>
           <CartDrawer
             isOpen={isCartOpen}
-            onClose={() => setIsCartOpen(false)}
+            onClose={() => {
+              setIsCartOpen(false);
+              setRequestedCheckoutStep('cart');
+            }}
             cartItems={cartItems}
             onUpdateQty={handleUpdateQty}
             onRemoveItem={handleRemoveItem}
             onClearCart={handleClearCart}
             onAddToCart={handleAddToCart}
             catalogProducts={products}
+            initialStep={requestedCheckoutStep}
           />
         </Suspense>
       )}

@@ -1964,6 +1964,72 @@ export const PRODUCTS = [
     "colors": [],
     "specifications": {},
     "inStock": true
+  },
+  {
+    "id": "custom-item-827541",
+    "name": "Bottle And Mug Combos",
+    "category": "Combos",
+    "badge": "New Arrival ✨",
+    "priceINR": 549,
+    "image": "/uploads/products/image-428149-pxx0.webp",
+    "images": [
+      "/uploads/products/image-428149-pxx0.webp",
+      "/images/bottle-mug-size-guide.jpg",
+      "/uploads/products/image-868320-cael.webp",
+      "/uploads/products/image-867669-f77z.webp",
+      "/uploads/products/image-867031-0o3y.webp",
+      "/uploads/products/image-866194-e3d2.webp",
+      "/uploads/products/image-865501-66me.webp"
+    ],
+    "description": "Cute Kawaii 2-in-1 Hydration Combo! Pairs our 750 ml Labubu Edition flip-straw Big Water Bottle with the 300 ml Bunny Ear Glass Sipper Small Mug featuring a soft ribbed silicone grip sleeve. BPA-free, leak-proof, reusable, and perfect for college, desk hydration, travel, or gifting — available in 6 coordinated pastel color sets.",
+    "includes": [
+      "1 × Labubu Edition Flip-Straw Big Water Bottle (750 ml Capacity)",
+      "1 × Bunny Ear Glass Sipper Small Mug with Ribbed Silicone Grip Sleeve (300 ml Capacity)",
+      "1 × Leak-Proof Silicone Seal & Flip-Straw Lid"
+    ],
+    "colors": [
+      {
+        "hex": "#cd76cf",
+        "name": "Pink /Green",
+        "image": "/uploads/products/image-868320-cael.webp"
+      },
+      {
+        "hex": "#748ced",
+        "name": "Blue /Green",
+        "image": "/uploads/products/image-865501-66me.webp"
+      },
+      {
+        "hex": "#36a89f",
+        "name": "Sea Green/Pink",
+        "image": "/uploads/products/image-867031-0o3y.webp"
+      },
+      {
+        "hex": "#fff0f0",
+        "name": "Blue/Biege",
+        "image": "/uploads/products/image-867669-f77z.webp"
+      },
+      {
+        "hex": "#8860d6",
+        "name": "Lavender/Cream",
+        "image": "/uploads/products/image-866194-e3d2.webp"
+      },
+      {
+        "hex": "#776eff",
+        "name": "Purple/Pink",
+        "image": "/uploads/products/image-428149-pxx0.webp"
+      }
+    ],
+    "specifications": {
+      "Big Bottle Capacity": "750 ml (Labubu Edition Flip-Straw Bottle)",
+      "Small Mug Capacity": "300 ml (Bunny Ear Glass Sipper Mug)",
+      "Combo Set": "Water Bottle + Bunny Ear Glass Sip Mug (2 Pieces)",
+      "Material": "BPA-Free Food-Grade Bottle & Thick Glass Mug with Silicone Sleeve",
+      "Lid Design": "Leak-Proof Flip-Top Straw Lid & Gold Bunny Ear Sipper Lid",
+      "Ideal For": "College, Desk Hydration, Iced Drinks & Aesthetic Gifting",
+      "Packaging": "Bubble-Wrapped Protective Gift Packaging",
+      "Care & Cleaning": "Reusable, Wide-Mouth Easy Rinse (Hand Wash Recommended)"
+    },
+    "inStock": true
   }
 ];
 
@@ -2222,6 +2288,7 @@ export function slugToCategory(slug, products = []) {
   if (slug === 'self-care' || slug === 'skincare') return 'Self-Care';
   if (slug === 'eyemasks-selfcare') return 'Self-Care';
   if (slug === 'kawaii-stationery' || slug === 'stationery') return 'Kawaii Stationery';
+  if (slug === 'combos' || slug === 'bottle-mug-combos') return 'Combos';
   if (slug === 'bottles-mugs' || slug === 'bottles') return 'Bottles & Mugs';
   if (slug === 'accessories') return 'Accessories';
   if (

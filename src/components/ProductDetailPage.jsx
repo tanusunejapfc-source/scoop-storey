@@ -71,6 +71,7 @@ export default function ProductDetailPage({
   product,
   onClose,
   onAddToCart,
+  onBuyNow,
   allProducts = [],
   onSelectProduct,
   onOpenReviewModal,
@@ -135,7 +136,7 @@ export default function ProductDetailPage({
   const [openSections, setOpenSections] = useState({
     description: true,
     specs: true,
-    includes: false,
+    includes: true,
     scoopChart: false,
     shipping: false,
     reviews: false
@@ -425,19 +426,30 @@ export default function ProductDetailPage({
     }
   };
 
+  const buildCartItemPayload = () => ({
+    ...product,
+    image: selectedColor?.image || images[activeImageIndex] || product.image,
+    selectedColor: selectedColor?.name || 'Standard',
+    selectedColorHex: selectedColor?.hex,
+    qty: quantity
+  });
+
   const handleAdd = () => {
     soundFX.playPop(700);
     soundFX.playSuccess();
-    const variantImage = selectedColor?.image || images[activeImageIndex] || product.image;
-    onAddToCart({
-      ...product,
-      image: variantImage,
-      selectedColor: selectedColor?.name || 'Standard',
-      selectedColorHex: selectedColor?.hex,
-      qty: quantity
-    });
+    onAddToCart(buildCartItemPayload());
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 2200);
+  };
+
+  const handleBuyNow = () => {
+    soundFX.playPop(700);
+    soundFX.playSuccess();
+    if (onBuyNow) {
+      onBuyNow(buildCartItemPayload());
+    } else {
+      onAddToCart(buildCartItemPayload());
+    }
   };
 
   const handleShare = () => {
@@ -545,6 +557,9 @@ export default function ProductDetailPage({
                     <img
                       src={img}
                       alt={`${product.name} - ${i + 1}`}
+                      loading={i === 0 ? 'eager' : 'lazy'}
+                      fetchPriority={i === 0 ? 'high' : 'auto'}
+                      decoding="async"
                       draggable={false}
                       onError={(e) => {
                         e.currentTarget.onerror = null;
@@ -721,6 +736,9 @@ export default function ProductDetailPage({
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
                   ✓ COD Available
                 </span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
+                  🎁 Free Charm on Prepaid
+                </span>
               </div>
 
               {isFreeShippingItem ? (
@@ -894,23 +912,31 @@ export default function ProductDetailPage({
                 <button
                   type="button"
                   onClick={handleAdd}
-                  className={`flex-1 py-3.5 px-6 rounded-full font-display font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] ${
+                  className={`py-3.5 px-5 rounded-full font-display font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 border-2 cursor-pointer active:scale-[0.99] ${
                     justAdded
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[#B81D24] hover:bg-[#9B151C] text-white'
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'bg-white dark:bg-neutral-900 border-[#B81D24] text-[#B81D24] hover:bg-rose-50/70 dark:hover:bg-neutral-800'
                   }`}
                 >
                   {justAdded ? (
                     <>
-                      <Check className="w-4 h-4 text-white shrink-0" />
-                      <span>Added to Bag • ₹{totalPrice}</span>
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>Added!</span>
                     </>
                   ) : (
                     <>
-                      <ShoppingBag className="w-4 h-4 text-white shrink-0" />
-                      <span>Add to Bag • ₹{totalPrice}</span>
+                      <ShoppingBag className="w-4 h-4 shrink-0" />
+                      <span>Add to Bag</span>
                     </>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="flex-1 py-3.5 px-6 rounded-full font-display font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] bg-[#B81D24] hover:bg-[#9B151C] text-white"
+                >
+                  <span>⚡ Buy Now • ₹{totalPrice} →</span>
                 </button>
               </div>
 
@@ -1387,23 +1413,32 @@ export default function ProductDetailPage({
           <button
             type="button"
             onClick={handleAdd}
-            className={`flex-1 py-3 px-4 rounded-full font-display font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer ${
+            className={`px-3.5 py-3 rounded-full font-display font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-1 border-2 cursor-pointer shrink-0 ${
               justAdded
-                ? 'bg-emerald-600 text-white'
-                : 'bg-[#B81D24] hover:bg-[#9B151C] text-white'
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white dark:bg-neutral-900 border-[#B81D24] text-[#B81D24]'
             }`}
+            aria-label="Add to Bag"
           >
             {justAdded ? (
               <>
-                <Check className="w-3.5 h-3.5 text-white shrink-0" />
-                <span className="truncate">Added to Bag • ₹{totalPrice}</span>
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>Added</span>
               </>
             ) : (
               <>
-                <ShoppingBag className="w-3.5 h-3.5 text-white shrink-0" />
-                <span className="truncate">Add to Bag • ₹{totalPrice}</span>
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                <span>+ Bag</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="flex-1 py-3 px-4 rounded-full font-display font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer bg-[#B81D24] hover:bg-[#9B151C] text-white"
+          >
+            <span className="truncate">⚡ Buy Now • ₹{totalPrice}</span>
           </button>
         </div>
       </div>

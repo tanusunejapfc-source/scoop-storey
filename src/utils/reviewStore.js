@@ -13,14 +13,25 @@ import {
   updateReviewInApi,
   deleteReviewFromApi
 } from './apiClient';
-import { INITIAL_PRODUCT_REVIEWS } from '../data/productReviewsData';
 
 const REVIEWS_STORAGE_KEY = 'scoop_store_reviews_v5';
 const OLD_REVIEWS_KEY = 'bhaskar_store_reviews_v3';
 
-export const INITIAL_REVIEWS = [
-  ...INITIAL_PRODUCT_REVIEWS
-];
+export const INITIAL_REVIEWS = [];
+let cachedInitialReviews = null;
+
+async function loadInitialReviews() {
+  if (cachedInitialReviews) return cachedInitialReviews;
+  try {
+    const mod = await import('../data/productReviewsData');
+    cachedInitialReviews = Array.isArray(mod?.INITIAL_PRODUCT_REVIEWS)
+      ? mod.INITIAL_PRODUCT_REVIEWS
+      : [];
+  } catch {
+    cachedInitialReviews = [];
+  }
+  return cachedInitialReviews;
+}
 
 export async function syncReviewsToCloud(reviewsList) {
   try {
@@ -42,14 +53,14 @@ export async function fetchReviewsFromCloud() {
 
     if (Array.isArray(dbReviews) && dbReviews.length > 0) {
       const seenIds = new Set(dbReviews.map(r => r.id));
-      const merged = [
+      const fallbackBase = base || (await loadInitialReviews());
+      return [
         ...dbReviews,
-        ...(base || INITIAL_REVIEWS).filter(r => !seenIds.has(r.id))
+        ...fallbackBase.filter(r => !seenIds.has(r.id))
       ];
-      return merged;
     }
 
-    return base;
+    return base || (await loadInitialReviews());
   } catch {}
   return null;
 }
@@ -100,8 +111,7 @@ export function getStoredReviews() {
 
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Ensure we load the full product reviews suite if old cache has fewer items
-      if (Array.isArray(parsed) && parsed.length >= INITIAL_PRODUCT_REVIEWS.length) {
+      if (Array.isArray(parsed) && parsed.length > 0) {
         const sanitized = parsed.map(sanitizeReviewRecord);
         inMemoryReviews = sanitized;
         try {
@@ -114,11 +124,7 @@ export function getStoredReviews() {
     console.warn('Failed to parse stored reviews:', err);
   }
 
-  inMemoryReviews = INITIAL_REVIEWS.map(sanitizeReviewRecord);
-  try {
-    localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(inMemoryReviews));
-  } catch {}
-  return inMemoryReviews;
+  return [];
 }
 
 /**

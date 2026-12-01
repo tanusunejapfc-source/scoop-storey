@@ -76,4 +76,24 @@ check(
   !app.includes('SocialProofToast')
 );
 
-console.log('\nAll 17/17 3-Step Checkout, Prepaid Default & Notification Removal Tests PASSED!');
+// 12. Ad conversion & performance fixes verified
+const storeData = fs.readFileSync('src/data/storeData.js', 'utf8');
+const telemetry = fs.readFileSync('src/utils/analyticsTelemetry.js', 'utf8');
+const reviewStore = fs.readFileSync('src/utils/reviewStore.js', 'utf8');
+check(
+  '18. Combo product custom-item-827541 seeded in storeData & zero-flash ad route guard in App.jsx',
+  storeData.includes('custom-item-827541') && app.includes('isResolvingDirectProduct') && app.includes('parseRouteTargetFromUrl')
+);
+check(
+  '19. Meta Pixel ViewContent includes content_ids + currency & fbclid channel attribution',
+  telemetry.includes('content_ids') && telemetry.includes("currency = 'INR'") && telemetry.includes('fbclid')
+);
+check(
+  '20. Lazy productReviewsData loading in reviewStore & Express Buy Now in ProductDetailPage',
+  !reviewStore.includes("import { INITIAL_PRODUCT_REVIEWS }") &&
+  reviewStore.includes("import('../data/productReviewsData')") &&
+  productPage.includes('onBuyNow') &&
+  productPage.includes('Buy Now')
+);
+
+console.log('\nAll 20/20 Checkout, Performance, Pixel & CRO Verification Tests PASSED!');

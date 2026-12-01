@@ -60,10 +60,25 @@ export function detectRealChannel() {
   if (typeof window === 'undefined') return 'Direct Storefront';
   try {
     const params = new URLSearchParams(window.location.search);
-    const utm = (params.get('utm_source') || '').toLowerCase();
+    const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+    const hashParams = new URLSearchParams(hashQuery);
+    const utm = (params.get('utm_source') || hashParams.get('utm_source') || '').toLowerCase();
+    const fbclid = params.get('fbclid') || hashParams.get('fbclid');
     const ref = (document.referrer || '').toLowerCase();
 
-    if (utm.includes('instagram') || ref.includes('instagram.com') || ref.includes('ig')) {
+    if (
+      fbclid ||
+      utm.includes('instagram') ||
+      utm.includes('facebook') ||
+      utm.includes('meta') ||
+      utm === 'fb' ||
+      utm === 'ig' ||
+      ref.includes('instagram.com') ||
+      ref.includes('l.instagram.com') ||
+      ref.includes('facebook.com') ||
+      ref.includes('fb.com') ||
+      ref.includes('ig')
+    ) {
       return 'Instagram Reels & Bio';
     }
     if (utm.includes('whatsapp') || ref.includes('whatsapp.com') || ref.includes('wa.me')) {
@@ -287,7 +302,7 @@ export function trackMetaPixel(eventName, params = {}) {
 /**
  * Real Page View event
  */
-export function trackPageView(pagePath, productName = null) {
+export function trackPageView(pagePath, productName = null, productMeta = null) {
   const session = getOrCreateSession();
   if (session) {
     session.pageviews = (session.pageviews || 0) + 1;
@@ -304,13 +319,22 @@ export function trackPageView(pagePath, productName = null) {
     timestamp: Date.now()
   });
 
-  // Meta Pixel PageView & ViewContent
+  // Meta Pixel PageView & ViewContent (with content_ids + INR value for ad optimization)
   trackMetaPixel('PageView');
   if (productName) {
-    trackMetaPixel('ViewContent', {
+    const viewContentPayload = {
       content_name: productName,
       content_type: 'product'
-    });
+    };
+    if (productMeta?.id) {
+      viewContentPayload.content_ids = [String(productMeta.id)];
+    }
+    const numVal = Number(productMeta?.priceINR || productMeta?.value || 0);
+    if (numVal > 0) {
+      viewContentPayload.value = numVal;
+      viewContentPayload.currency = 'INR';
+    }
+    trackMetaPixel('ViewContent', viewContentPayload);
   }
 }
 
