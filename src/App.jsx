@@ -31,7 +31,51 @@ const BrandStory = lazy(() => import('./components/BrandStory'));
 const Testimonials = lazy(() => import('./components/Testimonials'));
 const StoreFAQ = lazy(() => import('./components/StoreFAQ'));
 
+function parseRouteTargetFromUrl() {
+  if (typeof window === 'undefined') return { productId: null, collectionSlug: null };
+  let hash = window.location.hash || '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qProd = params.get('product') || params.get('p');
+    if (qProd && !hash.startsWith('#product-')) {
+      hash = `#product-${qProd}`;
+    }
+  } catch {}
+
+  if (hash.startsWith('#product-')) {
+    const prodId = hash.slice('#product-'.length).split('?')[0].split('&')[0];
+    return { productId: prodId || null, collectionSlug: null };
+  }
+  if (hash.startsWith('#collection-')) {
+    const colSlug = hash.slice('#collection-'.length).split('?')[0].split('&')[0];
+    return { productId: null, collectionSlug: colSlug || null };
+  }
+  return { productId: null, collectionSlug: null };
+}
+
+function findProductById(list, prodId) {
+  if (!Array.isArray(list) || !prodId) return null;
+  const targetLower = String(prodId).toLowerCase();
+  return list.find(p => p && (p.id === prodId || String(p.id).toLowerCase() === targetLower)) || null;
+}
+
+if (typeof window !== 'undefined' && parseRouteTargetFromUrl().productId) {
+  import('./components/ProductDetailPage');
+}
+
 export default function App() {
+  // Dynamic Product Store (synced with localStorage & Railway PostgreSQL)
+  const {
+    products,
+    isCloudLoading,
+    updateProduct,
+    updateProductsBatch,
+    addProduct,
+    deleteProduct,
+    deleteProductsBatch,
+    resetAll
+  } = useStoreProducts();
+
   const [isDark, setIsDark] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -40,15 +84,23 @@ export default function App() {
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   const [policyTab, setPolicyTab] = useState('shipping');
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [activeCollection, setActiveCollection] = useState(null);
+  const [pendingProductId, setPendingProductId] = useState(() => parseRouteTargetFromUrl().productId);
+  const [pendingCollectionSlug, setPendingCollectionSlug] = useState(() => parseRouteTargetFromUrl().collectionSlug);
+  const [selectedProduct, setSelectedProduct] = useState(() => {
+    const targetId = parseRouteTargetFromUrl().productId;
+    return targetId ? findProductById(products, targetId) : null;
+  });
+  const [activeCollection, setActiveCollection] = useState(() => {
+    const targetSlug = parseRouteTargetFromUrl().collectionSlug;
+    if (!targetSlug) return null;
+    if (targetSlug === 'all') return 'All Items';
+    return slugToCategory(targetSlug, products);
+  });
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewModalProduct, setReviewModalProduct] = useState(null);
   const [isDirectAdLanding, setIsDirectAdLanding] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const h = window.location.hash || '';
-    const s = window.location.search || '';
-    return h.startsWith('#product-') || h.startsWith('#collection-') || s.includes('product=') || s.includes('p=');
+    const target = parseRouteTargetFromUrl();
+    return Boolean(target.productId || target.collectionSlug);
   });
   const historyInsertedRef = useRef(false);
   const userActivatedHistoryRef = useRef(false);
@@ -58,17 +110,6 @@ export default function App() {
     setReviewModalProduct(product);
     setIsReviewModalOpen(true);
   };
-
-  // Dynamic Product Store (synced with localStorage & Admin updates)
-  const { 
-    products, 
-    updateProduct, 
-    updateProductsBatch,
-    addProduct, 
-    deleteProduct, 
-    deleteProductsBatch,
-    resetAll 
-  } = useStoreProducts();
 
   // Cart state: Starts completely EMPTY by default for all users and incognito
   const [cartItems, setCartItems] = useState(() => {
@@ -234,9 +275,18 @@ export default function App() {
       if (hash.startsWith('#product-')) {
         const rawId = hash.replace('#product-', '');
         const prodId = rawId.split('?')[0].split('&')[0];
-        const found = products.find(p => p.id === prodId || String(p.id).toLowerCase() === prodId.toLowerCase());
-        if (found) setSelectedProduct(found);
+        const found = findProductById(products, prodId);
+        if (found) {
+          setPendingProductId(null);
+          setSelectedProduct(found);
+        } else if (!isCloudLoading) {
+          setPendingProductId(null);
+          setSelectedProduct(null);
+        } else {
+          setPendingProductId(prodId || null);
+        }
       } else {
+        setPendingProductId(null);
         setSelectedProduct(null);
       }
 
@@ -246,23 +296,30 @@ export default function App() {
         const colId = rawCol.split('?')[0].split('&')[0];
         const foundCategory = slugToCategory(colId, products);
         if (foundCategory) {
+          setPendingCollectionSlug(null);
           setActiveCollection(foundCategory);
         } else if (colId === 'all') {
+          setPendingCollectionSlug(null);
           setActiveCollection('All Items');
-        } else {
+        } else if (!isCloudLoading) {
+          setPendingCollectionSlug(null);
           setActiveCollection(null);
+        } else {
+          setPendingCollectionSlug(colId || null);
         }
         if (!isInitial) {
           window.scrollTo({ top: 0, behavior: 'instant' });
         }
       } else if (hash === '#collections' || hash === '#menu' || hash === '' || hash === '#') {
         // Return smoothly to Homepage
+        setPendingCollectionSlug(null);
         setActiveCollection(null);
         if (!isInitial && (hash === '' || hash === '#')) {
           setIsDirectAdLanding(false);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (hash === '#reels' || hash === '#scoop-machine' || hash === '#faq-section' || hash === '#story' || hash === '#reviews') {
+        setPendingCollectionSlug(null);
         setActiveCollection(null);
         if (!isInitial) {
           const targetId = hash.slice(1);
@@ -285,7 +342,7 @@ export default function App() {
       window.removeEventListener('click', commitUserActivatedHistory);
       window.removeEventListener('keydown', commitUserActivatedHistory);
     };
-  }, [products]);
+  }, [products, isCloudLoading]);
 
   // Update document title dynamically for category pages vs homepage
   useEffect(() => {
@@ -339,6 +396,8 @@ export default function App() {
   const handleSelectCategory = (category) => {
     hasInternalNavRef.current = true;
     setIsDirectAdLanding(false);
+    setPendingProductId(null);
+    setPendingCollectionSlug(null);
     setSelectedProduct(null);
     setActiveCollection(category);
     const slug = category ? categoryToSlug(category) : 'all';
@@ -359,6 +418,8 @@ export default function App() {
   // Unified Product Detail Navigation handler (Shopify-standard dedicated page routing)
   const handleSelectProduct = (prod) => {
     if (!prod) {
+      setPendingProductId(null);
+      setPendingCollectionSlug(null);
       setSelectedProduct(null);
       const fallback = activeCollection ? `#collection-${categoryToSlug(activeCollection)}` : '';
       try {
@@ -373,6 +434,8 @@ export default function App() {
     }
     hasInternalNavRef.current = true;
     setIsDirectAdLanding(false);
+    setPendingProductId(null);
+    setPendingCollectionSlug(null);
     setSelectedProduct(prod);
     if (prod.category && !activeCollection) {
       setActiveCollection(prod.category);
@@ -397,6 +460,8 @@ export default function App() {
     if (!hasInternalNavRef.current || isDirectAdLanding) {
       hasInternalNavRef.current = true;
       setIsDirectAdLanding(false);
+      setPendingProductId(null);
+      setPendingCollectionSlug(null);
       setSelectedProduct(null);
       setActiveCollection(null);
       const cleanHomeUrl = window.location.pathname + window.location.search;
@@ -477,6 +542,19 @@ export default function App() {
   };
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.qty, 0);
+  const effectiveSelectedProduct = selectedProduct || (pendingProductId ? findProductById(products, pendingProductId) : null);
+  const effectiveActiveCollection = activeCollection || (pendingCollectionSlug ? (pendingCollectionSlug === 'all' ? 'All Items' : slugToCategory(pendingCollectionSlug, products)) : null);
+  const isResolvingDirectProduct = Boolean(pendingProductId && !effectiveSelectedProduct && isCloudLoading);
+  const isResolvingDirectCollection = Boolean(pendingCollectionSlug && !effectiveActiveCollection && isCloudLoading);
+
+  const productLoadingFallback = (
+    <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3">
+      <div className="w-8 h-8 border-3 border-pink-500 border-t-transparent rounded-full animate-spin" />
+      <span className="font-display font-extrabold text-sm text-[#B81D24]">
+        {isResolvingDirectCollection ? 'Opening Collection... 🎀' : 'Opening Cute Goodie Details... 🎀'}
+      </span>
+    </div>
+  );
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--bg-page)] text-[var(--text-main)] transition-colors duration-300">
@@ -503,20 +581,15 @@ export default function App() {
       {/* ======================================================== */}
       {/* 3-TIER ROUTE SYSTEM: Product Page vs Collection vs Home  */}
       {/* ======================================================== */}
-      {selectedProduct ? (
+      {effectiveSelectedProduct ? (
         /* 1. DEDICATED SEPARATE PRODUCT DETAIL PAGE VIEW (Shopify Standard Layout) */
         <main className="min-h-[85vh]">
-          <Suspense fallback={
-            <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3">
-              <div className="w-8 h-8 border-3 border-pink-500 border-t-transparent rounded-full animate-spin" />
-              <span className="font-display font-extrabold text-sm text-[#B81D24]">Opening Cute Goodie Details... 🎀</span>
-            </div>
-          }>
+          <Suspense fallback={productLoadingFallback}>
             <ProductDetailPage
-              key={selectedProduct.id}
-              product={selectedProduct}
+              key={effectiveSelectedProduct.id}
+              product={effectiveSelectedProduct}
               allProducts={products}
-              activeCollection={activeCollection}
+              activeCollection={effectiveActiveCollection}
               isDirectAdLanding={isDirectAdLanding}
               onSelectCollection={handleSelectCategory}
               onOpenReviewModal={handleOpenReviewModal}
@@ -526,11 +599,16 @@ export default function App() {
             />
           </Suspense>
         </main>
-      ) : activeCollection ? (
+      ) : (isResolvingDirectProduct || isResolvingDirectCollection) ? (
+        /* Prevent Homepage flash while resolving newly created cloud product/collection ad links */
+        <main className="min-h-[85vh]">
+          {productLoadingFallback}
+        </main>
+      ) : effectiveActiveCollection ? (
         /* 2. DEDICATED SEPARATE CATEGORY / COLLECTION PAGE VIEW */
         <main className="min-h-[75vh]">
           {/* If viewing Mystery Scoops category, display the 3D scoop machine prominently on this page! */}
-          {activeCollection === 'Mystery Scoops' && (
+          {effectiveActiveCollection === 'Mystery Scoops' && (
             <div className="pt-2 pb-4">
               <Suspense fallback={<ScoopMachineSkeleton isHero={false} />}>
                 <ScoopMachine3D onAddToCart={handleAddToCart} isDark={isDark} />
@@ -543,7 +621,7 @@ export default function App() {
             products={products} 
             onAddToCart={handleAddToCart} 
             onSelectProduct={handleSelectProduct}
-            activeCollection={activeCollection}
+            activeCollection={effectiveActiveCollection}
             onSelectCollection={handleSelectCategory}
           />
         </main>

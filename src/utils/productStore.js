@@ -30,7 +30,7 @@ export function getDeletedProductIds() {
         return parsed;
       }
     }
-  } catch {}
+  } catch { }
   return [];
 }
 
@@ -43,10 +43,10 @@ export async function fetchDeletedProductIdsFromCloud() {
       inMemoryDeletedProdIds = merged;
       try {
         localStorage.setItem(STORAGE_KEY_DELETED_PRODUCTS, JSON.stringify(merged));
-      } catch {}
+      } catch { }
       return merged;
     }
-  } catch {}
+  } catch { }
   return getDeletedProductIds();
 }
 
@@ -64,7 +64,7 @@ export function recordProductDeletion(ids) {
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_DELETED_PRODUCTS, JSON.stringify(updatedList));
-    } catch {}
+    } catch { }
   }
 
   syncDeletedProductsToCloud(updatedList);
@@ -339,8 +339,8 @@ export const DEFAULT_PRODUCTS = INITIAL_PRODUCTS.map(p => {
   }
 
   const primaryCollection = p.collection || p.category;
-  const collectionsList = Array.isArray(p.collections) && p.collections.length > 0 
-    ? p.collections 
+  const collectionsList = Array.isArray(p.collections) && p.collections.length > 0
+    ? p.collections
     : [primaryCollection].filter(Boolean);
 
   return {
@@ -458,9 +458,9 @@ export function migrateLegacyProduct(p) {
   } else if (category === 'Eye Masks & Self-Care' || category === 'Eye Masks') {
     category = 'Self-Care';
   } else if (
-    category === 'Korean Wallets' || 
-    category === 'Bags' || 
-    category === 'Stationery and bags' || 
+    category === 'Korean Wallets' ||
+    category === 'Bags' ||
+    category === 'Stationery and bags' ||
     category === 'Stationery & bags' ||
     category === 'Korean Wallets & Bags' ||
     category === 'Korean Wallets and Bags'
@@ -500,7 +500,7 @@ export function cleanProductList(list) {
 
 export function mergeWithDefaults(list, isCloudSource = false) {
   if (!Array.isArray(list) || list.length === 0) return DEFAULT_PRODUCTS;
-  
+
   const cleaned = cleanProductList(list);
 
   // When loaded from Railway PostgreSQL Database, the cloud is the SINGLE source of truth!
@@ -556,6 +556,7 @@ export function resetStoredProducts() {
 
 export function useStoreProducts() {
   const [products, setProducts] = useState(getStoredProducts);
+  const [isCloudLoading, setIsCloudLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -568,13 +569,19 @@ export function useStoreProducts() {
     });
 
     // 1. Fetch live products from Railway PostgreSQL API first
-    fetchProductsFromCloud().then((cloudList) => {
-      if (isMounted && Array.isArray(cloudList) && cloudList.length > 0) {
-        const merged = mergeWithDefaults(cloudList, true);
-        setProducts(merged);
-        saveStoredProducts(merged);
-      }
-    });
+    fetchProductsFromCloud()
+      .then((cloudList) => {
+        if (isMounted && Array.isArray(cloudList) && cloudList.length > 0) {
+          const merged = mergeWithDefaults(cloudList, true);
+          setProducts(merged);
+          saveStoredProducts(merged);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsCloudLoading(false);
+        }
+      });
 
     // 2. Load from IndexedDB on refresh to restore cached images
     getIDBProducts().then((idbList) => {
@@ -686,6 +693,7 @@ export function useStoreProducts() {
 
   return {
     products,
+    isCloudLoading,
     updateProduct,
     updateProductsBatch,
     addProduct,
