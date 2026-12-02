@@ -81,8 +81,8 @@ const storeData = fs.readFileSync('src/data/storeData.js', 'utf8');
 const telemetry = fs.readFileSync('src/utils/analyticsTelemetry.js', 'utf8');
 const reviewStore = fs.readFileSync('src/utils/reviewStore.js', 'utf8');
 check(
-  '18. Combo product custom-item-827541 seeded in storeData & zero-flash ad route guard in App.jsx',
-  storeData.includes('custom-item-827541') && app.includes('isResolvingDirectProduct') && app.includes('parseRouteTargetFromUrl')
+  '18. Combo products seeded in storeData & zero-flash ad route guard in App.jsx',
+  storeData.includes('custom-item-827541') && storeData.includes('custom-item-283011') && app.includes('isResolvingDirectProduct') && app.includes('parseRouteTargetFromUrl')
 );
 check(
   '19. Meta Pixel ViewContent includes content_ids + currency & fbclid channel attribution',

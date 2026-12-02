@@ -2030,6 +2030,58 @@ export const PRODUCTS = [
       "Care & Cleaning": "Reusable, Wide-Mouth Easy Rinse (Hand Wash Recommended)"
     },
     "inStock": true
+  },
+  {
+    "id": "custom-item-283011",
+    "name": "Bubu Buddy Combo💖",
+    "category": "Bubu Buddy Combo💖",
+    "badge": "New Arrival ✨",
+    "priceINR": 549,
+    "image": "/uploads/products/image-441950-0l0y.jpg",
+    "images": [
+      "/uploads/products/image-441950-0l0y.jpg",
+      "/uploads/products/image-440374-ja0q.jpg",
+      "/uploads/products/image-439358-meng.jpg",
+      "/uploads/products/image-438242-2g38.jpg"
+    ],
+    "description": "Cute Kawaii 2-in-1 Bubu Buddy Gift Combo! Pairs our 750 ml Labubu Edition Flip-Straw Water Bottle with a super-soft Fluffy Bunny-Ear Labubu Plushie Doll in matching pastel shades (Pink, Blue, Lavender & Sea Green). BPA-free, leak-proof, gift-ready bubble packaging, and qualifies for FREE Express Delivery across India!",
+    "includes": [
+      "1 × Labubu Edition Flip-Straw Water Bottle (750 ml Capacity • Leak-Proof)",
+      "1 × Soft Fluffy Bunny-Ear Labubu Plushie Doll",
+      "Gift-Ready Bubble-Wrapped Packaging",
+      "FREE Express Delivery Across India"
+    ],
+    "colors": [
+      {
+        "hex": "#c75087",
+        "name": "Pink",
+        "image": "/uploads/products/image-440374-ja0q.jpg"
+      },
+      {
+        "hex": "#6c8ce6",
+        "name": "Blue",
+        "image": "/uploads/products/image-438242-2g38.jpg"
+      },
+      {
+        "hex": "#9761e8",
+        "name": "Lavender",
+        "image": "/uploads/products/image-441950-0l0y.jpg"
+      },
+      {
+        "hex": "#5cc4a2",
+        "name": "Sea Green",
+        "image": "/uploads/products/image-439358-meng.jpg"
+      }
+    ],
+    "specifications": {
+      "Capacity": "750 ml (Labubu Edition Flip-Straw Bottle)",
+      "Combo Set": "750 ml Bottle + Cute Bunny-Ear Labubu Plushie Doll (2 Pieces)",
+      "Material": "BPA-Free Food-Grade Bottle & Ultra-Soft Plush Fabric",
+      "Lid Design": "Leak-Proof Flip-Top Straw Lid",
+      "Ideal For": "Birthday Gifts, College, Best Friends & Kawaii Collectors",
+      "Packaging": "Bubble-Wrapped Cute Gift-Ready Packaging"
+    },
+    "inStock": true
   }
 ];
 
