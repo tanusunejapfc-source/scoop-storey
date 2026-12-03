@@ -328,6 +328,18 @@ export async function syncTelemetrySessionToCloud(payload) {
   }
 }
 
+export async function syncTelemetryEventToCloud(payload) {
+  if (typeof window === 'undefined') return null;
+  try {
+    return await requestJson('/api/telemetry/event', {
+      method: 'POST',
+      body: payload,
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchTelemetrySummaryFromCloud() {
   if (typeof window === 'undefined') return null;
   try {

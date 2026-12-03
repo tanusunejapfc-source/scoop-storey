@@ -36,7 +36,36 @@ import { lookupPincode } from '../utils/pincodeApi';
 import { saveOrderToStore } from '../utils/orderStore';
 import { dispatchAllOrderNotifications } from '../utils/notificationService';
 import { trackCheckoutStarted, trackOrderCompleted } from '../utils/analyticsTelemetry';
-import { getPaymentSettings, usePaymentSettings, calculatePaymentBreakdown, getQrDisplayUrl } from '../utils/paymentStore';
+import {
+  getPaymentSettings,
+  usePaymentSettings,
+  calculatePaymentBreakdown,
+  getQrDisplayUrl,
+  buildAppUpiUri
+} from '../utils/paymentStore';
+
+const UPI_QUICK_APPS = [
+  {
+    id: 'gpay',
+    label: 'GPay',
+    accent: 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800'
+  },
+  {
+    id: 'phonepe',
+    label: 'PhonePe',
+    accent: 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800'
+  },
+  {
+    id: 'paytm',
+    label: 'Paytm',
+    accent: 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800'
+  },
+  {
+    id: 'generic',
+    label: 'Any UPI App',
+    accent: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+  }
+];
 import { DEFAULT_PRODUCTS } from '../utils/productStore';
 import { removeItemsFromWishlist } from '../utils/wishlistStore';
 import { fetchDiscountsFromCloud } from './admin/AdminDiscountsCMS';
@@ -127,6 +156,7 @@ export default function CartDrawer({
   const [paymentScreenshot, setPaymentScreenshot] = useState(null);
   const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
+  const checkoutTrackedRef = useRef(false);
 
   // Auto PIN Code detection states
   const [isDetectingPin, setIsDetectingPin] = useState(false);
@@ -289,6 +319,18 @@ export default function CartDrawer({
     }
   }, [paymentMode, paymentSettings]);
 
+  // Ensure Meta Pixel InitiateCheckout + cloud checkout telemetry fire as soon as shopper enters checkout steps
+  useEffect(() => {
+    if (!isOpen || checkoutStep === 'cart' || !hasItems) {
+      if (!isOpen) checkoutTrackedRef.current = false;
+      return;
+    }
+    if (!checkoutTrackedRef.current) {
+      checkoutTrackedRef.current = true;
+      trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount);
+    }
+  }, [isOpen, checkoutStep, hasItems, paymentBreakdown.finalTotalINR, totalItemCount]);
+
   if (!isOpen) return null;
 
   const handleAddressChange = (field, val) => {
@@ -378,9 +420,7 @@ export default function CartDrawer({
     if (!cleanPhone || cleanPhone.length < 10) {
       errors.phone = '10-digit mobile number is required';
     }
-    if (!addressData.email || !addressData.email.trim()) {
-      errors.email = 'Email address is required for order receipt & tracking updates';
-    } else {
+    if (addressData.email && addressData.email.trim()) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(addressData.email.trim())) {
         errors.email = 'Please enter a valid email address';
@@ -591,7 +631,10 @@ export default function CartDrawer({
     soundFX.playChime();
     const newId = `SS-${Math.floor(100000 + Math.random() * 900000)}`;
     setCurrentOrderId(newId);
-    trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount);
+    if (!checkoutTrackedRef.current) {
+      checkoutTrackedRef.current = true;
+      trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount);
+    }
     setCheckoutStep('upi_payment');
     setUpiRefError('');
     setTimeout(() => {
@@ -1438,6 +1481,41 @@ ${closingUserMsg}`;
                     )}
                   </div>
 
+                  {/* 1-Tap Direct UPI App Launchers (Best for Instagram / Mobile Checkout) */}
+                  {paymentSettings.upiId && (
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50/90 to-pink-50/70 dark:from-emerald-950/30 dark:to-pink-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                          ⚡ 1-Tap Pay ₹{paymentBreakdown.payNowINR} via UPI App
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 rounded-full">
+                          Fastest on Mobile
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {UPI_QUICK_APPS.map((app) => (
+                          <a
+                            key={app.id}
+                            href={buildAppUpiUri(app.id, {
+                              upiId: paymentSettings.upiId,
+                              payeeName: paymentSettings.payeeName,
+                              amount: paymentBreakdown.payNowINR,
+                              orderId: currentOrderId
+                            })}
+                            onClick={() => soundFX.playPop(650)}
+                            className={`py-2.5 px-2.5 rounded-xl border text-center text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 shadow-xs ${app.accent}`}
+                          >
+                            <span>{app.label}</span>
+                            <ArrowRight className="w-3 h-3 opacity-80" />
+                          </a>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                        Opens your installed UPI app with ₹{paymentBreakdown.payNowINR} pre-filled. Return here &amp; paste UTR or screenshot below!
+                      </p>
+                    </div>
+                  )}
+
                   {/* QR Image Container (Scanner Option) */}
                   <div className="flex flex-col items-center justify-center p-4 bg-white dark:bg-neutral-800 rounded-2xl border-2 border-dashed border-pink-300 dark:border-pink-700 shadow-inner">
                     <div className="text-center mb-2.5">
@@ -2154,16 +2232,15 @@ ${closingUserMsg}`;
                       </div>
                     </div>
 
-                    {/* Email Address (For Order Updates & Auto-Receipt) */}
+                    {/* Email Address (Optional - For Order Updates & Auto-Receipt) */}
                     <div>
                       <label className="flex items-center justify-between text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
                         <span className="flex items-center gap-1">
                           <Mail className="w-3 h-3 text-pink-500" />
                           <span>Email Address</span>
-                          <span className="text-pink-500">*</span>
-                          <span className="text-[10px] font-medium text-pink-500 dark:text-pink-400 bg-pink-50 dark:bg-pink-950/60 px-1.5 py-0.5 rounded-md ml-1">For Order Receipt</span>
+                          <span className="text-neutral-400 font-normal">(Optional)</span>
                         </span>
-                        <span className="text-[10px] text-pink-500 font-semibold">Required</span>
+                        <span className="text-[10px] text-neutral-400 font-medium">For Auto-Receipt</span>
                       </label>
                       <div className="relative">
                         <Mail className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />

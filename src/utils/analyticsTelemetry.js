@@ -7,19 +7,46 @@
 
 import {
   syncTelemetrySessionToCloud,
+  syncTelemetryEventToCloud,
   fetchTelemetrySummaryFromCloud
 } from './apiClient';
 
 const STORAGE_KEY_SESSIONS = 'scoop_real_sessions_v1';
 const STORAGE_KEY_VISITOR = 'scoop_real_visitor_id_v1';
 const STORAGE_KEY_EVENTS = 'scoop_real_events_v1';
+const STORAGE_KEY_CLOUD_EVENTS = 'scoop_cloud_events_cache_v1';
 
 let livePresenceSnapshot = {
-  liveVisitors: 1,
+  liveVisitors: 0,
   activeCarts: 0,
   activeCheckouts: 0
 };
 let lastPresenceState = { cartCount: 0, inCheckout: false, page: '/' };
+let hasSyncedCloudSessionOnce = false;
+let lastTrackedPageKey = '';
+let lastTrackedPageAt = 0;
+
+function isAdminRoute() {
+  return typeof window !== 'undefined' && (window.location.hash || '').startsWith('#admin');
+}
+
+function friendlyPageLabel(pagePath) {
+  const clean = String(pagePath || '/').trim();
+  if (!clean || clean === '/') return 'Storefront Home';
+  if (clean.includes('custom-item-283011')) return 'Bubu Buddy Combo (750ml + Plushie)';
+  if (clean.startsWith('#product-')) return `Product ${clean.replace('#product-', '#')}`;
+  if (clean.startsWith('#collection-')) return `Collection: ${clean.replace('#collection-', '')}`;
+  return clean;
+}
+
+function formatDuration(ms) {
+  const safeMs = Math.max(0, Number(ms) || 0);
+  const totalSec = Math.round(safeMs / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
 
 /**
  * Get or create unique anonymous visitor ID
@@ -158,7 +185,7 @@ export function getOrCreateSession() {
 }
 
 function recordSessionToStorage(session) {
-  if (!session || typeof window === 'undefined') return;
+  if (!session || typeof window === 'undefined' || isAdminRoute()) return;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_SESSIONS);
     let sessions = raw ? JSON.parse(raw) : [];
@@ -182,11 +209,16 @@ let cloudSyncTimer = null;
  * Synchronize visitor session to Railway PostgreSQL telemetry table
  */
 export function syncSessionToCloud(session, extra = {}) {
-  if (!session || !session.visitorId || typeof window === 'undefined') return;
+  if (!session || !session.visitorId || typeof window === 'undefined' || isAdminRoute()) return;
 
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  const delayMs = hasSyncedCloudSessionOnce ? 450 : 120;
   cloudSyncTimer = setTimeout(async () => {
     try {
+      const currentPage = window.location.hash || '/';
+      if (currentPage.startsWith('#admin')) return;
+      hasSyncedCloudSessionOnce = true;
+
       const payload = {
         sessionId: session.sessionId,
         visitorId: session.visitorId,
@@ -201,49 +233,75 @@ export function syncSessionToCloud(session, extra = {}) {
         inCheckout: extra.inCheckout !== undefined ? Boolean(extra.inCheckout) : Boolean(lastPresenceState.inCheckout),
         reachedCheckout: Boolean(session.reachedCheckout),
         completedOrder: Boolean(session.completedOrder),
-        currentPage: window.location.hash || '/'
+        currentPage
       };
 
       await syncTelemetrySessionToCloud(payload);
     } catch {
       // Non-blocking fail-safe
     }
-  }, 800);
+  }, delayMs);
 }
 
 /**
- * Fetch all real visitor sessions across India from Railway PostgreSQL
+ * Fetch real sessions, cloud shopper events, and live presence across India from Railway PostgreSQL
  */
-export async function fetchCloudSessions() {
+export async function fetchCloudTelemetry() {
   try {
     const summary = await fetchTelemetrySummaryFromCloud();
     if (summary?.presence) {
       livePresenceSnapshot = summary.presence;
       window.dispatchEvent(new CustomEvent('scoop_realtime_presence_sync', { detail: summary.presence }));
     }
-    if (Array.isArray(summary?.sessions)) {
+    const sessions = Array.isArray(summary?.sessions) ? summary.sessions : null;
+    const events = Array.isArray(summary?.events) ? summary.events : null;
+    if (sessions) {
       try {
-        localStorage.setItem('scoop_cloud_sessions_cache_v1', JSON.stringify(summary.sessions));
+        localStorage.setItem('scoop_cloud_sessions_cache_v1', JSON.stringify(sessions));
       } catch {}
-      return summary.sessions;
+    }
+    if (events) {
+      try {
+        localStorage.setItem(STORAGE_KEY_CLOUD_EVENTS, JSON.stringify(events));
+      } catch {}
+    }
+    if (sessions || events) {
+      return {
+        sessions: sessions || [],
+        events: events || [],
+        presence: summary?.presence || livePresenceSnapshot
+      };
     }
   } catch (err) {
-    console.warn('fetchCloudSessions exception:', err);
+    console.warn('fetchCloudTelemetry exception:', err);
   }
 
+  let cachedSessions = [];
+  let cachedEvents = [];
   try {
-    const cached = localStorage.getItem('scoop_cloud_sessions_cache_v1');
-    return cached ? JSON.parse(cached) : [];
-  } catch {
-    return [];
-  }
+    const rawS = localStorage.getItem('scoop_cloud_sessions_cache_v1');
+    if (rawS) cachedSessions = JSON.parse(rawS);
+  } catch {}
+  try {
+    const rawE = localStorage.getItem(STORAGE_KEY_CLOUD_EVENTS);
+    if (rawE) cachedEvents = JSON.parse(rawE);
+  } catch {}
+  return { sessions: cachedSessions, events: cachedEvents, presence: livePresenceSnapshot };
+}
+
+/**
+ * Fetch all real visitor sessions across India from Railway PostgreSQL
+ */
+export async function fetchCloudSessions() {
+  const { sessions } = await fetchCloudTelemetry();
+  return sessions;
 }
 
 /**
  * Initialize Live Presence tracking via Railway Postgres telemetry
  */
 export function initLivePresence(cartItems = [], isCartOpen = false) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isAdminRoute()) return;
   updateLivePresence(cartItems, isCartOpen);
 }
 
@@ -251,7 +309,7 @@ export function initLivePresence(cartItems = [], isCartOpen = false) {
  * Update current visitor's presence state on the server
  */
 export async function updateLivePresence(cartItems = [], isCartOpen = false) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isAdminRoute()) return;
   const cartCount = Array.isArray(cartItems) ? cartItems.reduce((acc, it) => acc + (it.qty || 1), 0) : 0;
   const currentPage = window.location.hash || '/';
   const inCheckout = Boolean(isCartOpen);
@@ -272,9 +330,10 @@ export async function updateLivePresence(cartItems = [], isCartOpen = false) {
 }
 
 /**
- * Heartbeat: keeps session alive
+ * Heartbeat: keeps session alive and refreshes cloud last_active
  */
 export function sendHeartbeat() {
+  if (isAdminRoute()) return;
   const session = getOrCreateSession();
   if (session) {
     session.lastActive = Date.now();
@@ -303,10 +362,20 @@ export function trackMetaPixel(eventName, params = {}) {
  * Real Page View event
  */
 export function trackPageView(pagePath, productName = null, productMeta = null) {
+  if (isAdminRoute() || String(pagePath || '').startsWith('#admin')) return;
+
+  const now = Date.now();
+  const trackKey = `${pagePath || '/'}::${productName || ''}`;
+  if (trackKey === lastTrackedPageKey && now - lastTrackedPageAt < 2500) {
+    return;
+  }
+  lastTrackedPageKey = trackKey;
+  lastTrackedPageAt = now;
+
   const session = getOrCreateSession();
   if (session) {
     session.pageviews = (session.pageviews || 0) + 1;
-    session.lastActive = Date.now();
+    session.lastActive = now;
     try {
       sessionStorage.setItem('scoop_current_session_v1', JSON.stringify(session));
       recordSessionToStorage(session);
@@ -315,8 +384,9 @@ export function trackPageView(pagePath, productName = null, productMeta = null) 
 
   logRealEvent({
     type: 'pageview',
-    title: productName ? `Browsed "${productName}"` : `Visited ${pagePath || 'Home'}`,
-    timestamp: Date.now()
+    title: productName ? `Browsed "${productName}"` : `Visited ${friendlyPageLabel(pagePath)}`,
+    page: pagePath || '/',
+    timestamp: now
   });
 
   // Meta Pixel PageView & ViewContent (with content_ids + INR value for ad optimization)
@@ -434,21 +504,40 @@ export function trackOrderCompleted(order) {
  * Log real activity event
  */
 function logRealEvent(event) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isAdminRoute()) return;
+  const page = String(event?.page || window.location.hash || '/');
+  if (page.startsWith('#admin')) return;
+
+  const now = event?.timestamp || Date.now();
+  const session = getOrCreateSession();
+  const enrichedEvent = {
+    id: 'ev_' + now + '_' + Math.random().toString(36).substring(2, 7),
+    visitorId: session?.visitorId || getOrCreateVisitorId(),
+    sessionId: session?.sessionId || 'sess_' + now,
+    device: session?.device || getRealDeviceType(),
+    channel: session?.channel || 'Direct Storefront',
+    page,
+    ...event,
+    timestamp: now
+  };
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY_EVENTS);
     let events = raw ? JSON.parse(raw) : [];
-    events.unshift({ id: 'ev_' + Date.now() + Math.random().toString(36).substring(2, 6), ...event });
-    if (events.length > 40) events = events.slice(0, 40);
+    events.unshift(enrichedEvent);
+    if (events.length > 50) events = events.slice(0, 50);
     localStorage.setItem(STORAGE_KEY_EVENTS, JSON.stringify(events));
   } catch {}
+
+  // Sync live shopper event to Railway PostgreSQL asynchronously (cross-device live feed)
+  syncTelemetryEventToCloud(enrichedEvent).catch(() => {});
 }
 
 /**
  * Compute 100% REAL AND ACCURATE Telemetry Data
  * Derived directly from actual cloud visitor sessions, actual store orders, and actual presence.
  */
-export function getTelemetryData(orders = [], timeRange = 'all', externalSessions = null) {
+export function getTelemetryData(orders = [], timeRange = 'all', externalSessions = null, externalEvents = null) {
   if (typeof window === 'undefined') {
     return getZeroTelemetry();
   }
@@ -491,6 +580,7 @@ export function getTelemetryData(orders = [], timeRange = 'all', externalSession
   }
 
   const filteredSessions = recordedSessions.filter(s => {
+    if (String(s.currentPage || '').startsWith('#admin')) return false;
     if (windowMs === Infinity) return true;
     return now - (s.startedAt || s.lastActive || 0) <= windowMs;
   });
@@ -522,7 +612,6 @@ export function getTelemetryData(orders = [], timeRange = 'all', externalSession
   const ACTIVE_WINDOW_MS = 90 * 1000;
   const activeRecent = filteredSessions.filter(s => now - (s.lastActive || 0) < ACTIVE_WINDOW_MS);
   const liveVisitorsRightNow = Math.max(
-    1,
     livePresenceSnapshot?.liveVisitors || 0,
     activeRecent.length
   );
@@ -670,29 +759,92 @@ export function getTelemetryData(orders = [], timeRange = 'all', externalSession
     { type: 'Tablet Devices', percentage: Math.round((deviceCounts.Tablet / totalDevCount) * 100), icon: '📟' }
   ].filter(d => d.percentage > 0);
 
-  // 8. Real Activity Stream from Actual Orders and Events
-  let rawEvents = [];
+  // 8. Real Cross-Device Activity Stream (PostgreSQL events + Orders + Recent Session Activity)
+  let cloudEvents = Array.isArray(externalEvents) ? externalEvents : [];
+  if (cloudEvents.length === 0) {
+    try {
+      const cachedCloudEv = localStorage.getItem(STORAGE_KEY_CLOUD_EVENTS);
+      if (cachedCloudEv) cloudEvents = JSON.parse(cachedCloudEv);
+    } catch {}
+  }
+
+  let localEvents = [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY_EVENTS);
-    if (raw) rawEvents = JSON.parse(raw);
+    if (raw) localEvents = JSON.parse(raw);
   } catch {}
 
-  // Merge actual completed orders into live activity feed
   const realOrderEvents = filteredOrders.map(ord => ({
-    id: `ord_${ord.orderId}`,
+    id: `ord_${ord.order_id || ord.orderId}`,
     type: 'order_completed',
-    title: `Order #${ord.orderId} placed for ₹${ord.totalINR} (${ord.customer?.fullName || 'Customer'})`,
+    title: `Order #${ord.order_id || ord.orderId} placed for ₹${ord.total_inr ?? ord.totalINR} (${ord.customer?.fullName || 'Customer'})`,
     city: ord.customer?.city || 'India',
     state: ord.customer?.state || '',
-    timestamp: ord.timestamp || (ord.date ? new Date(ord.date).getTime() : now)
+    device: 'Mobile',
+    channel: (ord.payment_method || ord.paymentMethod || '').toLowerCase().includes('whatsapp') ? 'WhatsApp Direct' : 'Instagram Reels & Bio',
+    timestamp: ord.timestamp || (ord.created_at ? new Date(ord.created_at).getTime() : ord.date ? new Date(ord.date).getTime() : now)
   }));
 
-  const allRealEvents = [...realOrderEvents, ...rawEvents]
-    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-    .slice(0, 30);
+  // Backfill activity rows from cloud/historical sessions that predate event logging or only updated session summary
+  const sessionIdsWithEvents = new Set(
+    [...cloudEvents, ...localEvents].map(ev => ev.sessionId).filter(Boolean)
+  );
+  const synthesizedSessionEvents = filteredSessions
+    .filter(s => s.sessionId && !sessionIdsWithEvents.has(s.sessionId))
+    .slice(0, 35)
+    .map(s => {
+      const pageLabel = friendlyPageLabel(s.currentPage);
+      let type = 'pageview';
+      let title = `Viewed ${pageLabel}`;
+      if (s.reachedCheckout && !s.completedOrder) {
+        type = 'checkout_step';
+        title = `Entered Checkout (${s.cartCount || 1} item${(s.cartCount || 1) > 1 ? 's' : ''}) on ${pageLabel}`;
+      } else if (s.hasCart || (s.cartCount || 0) > 0) {
+        type = 'cart_add';
+        title = `Added ${s.cartCount || 1} item${(s.cartCount || 1) > 1 ? 's' : ''} to bag on ${pageLabel}`;
+      }
+      return {
+        id: `sess_ev_${s.sessionId}`,
+        visitorId: s.visitorId,
+        sessionId: s.sessionId,
+        type,
+        title,
+        page: s.currentPage || '/',
+        device: s.device || 'Mobile',
+        channel: s.channel || 'Direct Storefront',
+        city: s.region && s.region !== 'India' ? s.region : '',
+        timestamp: s.lastActive || s.startedAt || now
+      };
+    });
 
-  // Total real pageviews
+  const mergedSeen = new Set();
+  const allRealEvents = [...realOrderEvents, ...cloudEvents, ...localEvents, ...synthesizedSessionEvents]
+    .filter(ev => {
+      if (!ev || !ev.title) return false;
+      if (String(ev.page || '').startsWith('#admin')) return false;
+      const ts = Number(ev.timestamp) || 0;
+      if (windowMs !== Infinity && now - ts > windowMs) return false;
+      const dedupeKey = ev.id || `${ev.sessionId || ''}_${ev.type}_${Math.floor(ts / 5000)}`;
+      if (mergedSeen.has(dedupeKey)) return false;
+      mergedSeen.add(dedupeKey);
+      return true;
+    })
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+    .slice(0, 40);
+
+  // Total real pageviews & accurate avg duration / bounce rate
   const totalPageviews = filteredSessions.reduce((sum, s) => sum + (s.pageviews || 1), 0);
+  const validDurationsMs = filteredSessions
+    .filter(s => s.lastActive && s.startedAt && s.lastActive >= s.startedAt)
+    .map(s => Math.min(s.lastActive - s.startedAt, 30 * 60 * 1000));
+  const avgDurationMs = validDurationsMs.length > 0
+    ? validDurationsMs.reduce((a, b) => a + b, 0) / validDurationsMs.length
+    : 0;
+  const bouncedCount = filteredSessions.filter(s => {
+    const durMs = Math.max(0, (s.lastActive || 0) - (s.startedAt || 0));
+    const singleHit = (s.pageviews || 1) <= 1 || durMs < 5000;
+    return singleHit && !s.hasCart && !s.reachedCheckout && !s.completedOrder;
+  }).length;
 
   return {
     liveVisitorsRightNow,
@@ -701,8 +853,8 @@ export function getTelemetryData(orders = [], timeRange = 'all', externalSession
     totalSessions,
     uniqueVisitors,
     pageviews: totalPageviews,
-    avgSessionDuration: totalSessions > 1 ? '1m 45s' : 'Just now',
-    bounceRate: totalSessions > 0 ? `${Math.round((filteredSessions.filter(s => (s.pageviews || 1) <= 1).length / totalSessions) * 100)}%` : '0%',
+    avgSessionDuration: filteredSessions.length > 0 ? formatDuration(avgDurationMs) : '0s',
+    bounceRate: totalSessions > 0 ? `${Math.round((bouncedCount / totalSessions) * 100)}%` : '0%',
     conversionRate,
     totalOrdersCount,
     totalRevenue,

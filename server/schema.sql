@@ -90,3 +90,19 @@ CREATE TABLE IF NOT EXISTS telemetry_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_telemetry_last_active ON telemetry_sessions (last_active DESC);
+
+CREATE TABLE IF NOT EXISTS telemetry_events (
+  id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  page TEXT NOT NULL DEFAULT '/',
+  device TEXT NOT NULL DEFAULT 'Desktop',
+  channel TEXT NOT NULL DEFAULT 'Direct Storefront',
+  city TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_telemetry_events_created_at ON telemetry_events (created_at DESC);

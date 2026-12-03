@@ -26,7 +26,7 @@ import {
   BarChart2
 } from 'lucide-react';
 import { soundFX } from '../../utils/audio';
-import { getTelemetryData, fetchCloudSessions } from '../../utils/analyticsTelemetry';
+import { getTelemetryData, fetchCloudTelemetry } from '../../utils/analyticsTelemetry';
 
 export default function AdminAnalyticsLive({
   orders = [],
@@ -39,14 +39,16 @@ export default function AdminAnalyticsLive({
   const [toastMsg, setToastMsg] = useState('');
   const [realtimePresence, setRealtimePresence] = useState(null);
   const [cloudSessions, setCloudSessions] = useState([]);
+  const [cloudEvents, setCloudEvents] = useState([]);
 
-  // Fetch real cross-device sessions from Railway PostgreSQL
+  // Fetch real cross-device sessions and events from Railway PostgreSQL
   useEffect(() => {
     let isMounted = true;
-    fetchCloudSessions().then(sessions => {
-      if (isMounted && Array.isArray(sessions) && sessions.length > 0) {
-        setCloudSessions(sessions);
-      }
+    fetchCloudTelemetry().then((data) => {
+      if (!isMounted || !data) return;
+      if (Array.isArray(data.sessions)) setCloudSessions(data.sessions);
+      if (Array.isArray(data.events)) setCloudEvents(data.events);
+      if (data.presence) setRealtimePresence(data.presence);
     });
     return () => { isMounted = false; };
   }, [tick]);
@@ -71,8 +73,8 @@ export default function AdminAnalyticsLive({
   }, []);
 
   const telemetry = useMemo(() => {
-    return getTelemetryData(orders, timeRange, cloudSessions);
-  }, [orders, timeRange, tick, cloudSessions]);
+    return getTelemetryData(orders, timeRange, cloudSessions, cloudEvents);
+  }, [orders, timeRange, cloudSessions, cloudEvents]);
 
   const liveVisitors = realtimePresence?.liveVisitors !== undefined 
     ? realtimePresence.liveVisitors 
@@ -89,10 +91,10 @@ export default function AdminAnalyticsLive({
   const handleManualRefresh = async () => {
     soundFX.playPop(600);
     setIsRefreshing(true);
-    const cloud = await fetchCloudSessions();
-    if (Array.isArray(cloud) && cloud.length > 0) {
-      setCloudSessions(cloud);
-    }
+    const data = await fetchCloudTelemetry();
+    if (Array.isArray(data?.sessions)) setCloudSessions(data.sessions);
+    if (Array.isArray(data?.events)) setCloudEvents(data.events);
+    if (data?.presence) setRealtimePresence(data.presence);
     setTick(prev => prev + 1);
     setTimeout(() => {
       setIsRefreshing(false);
@@ -483,13 +485,15 @@ export default function AdminAnalyticsLive({
                 Live Shopper Activity Stream
               </h2>
             </div>
-            <span className="text-[11px] text-neutral-400">Live feed</span>
+            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              {telemetry.liveEvents.length} events • Cloud Live
+            </span>
           </div>
 
           <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
             {telemetry.liveEvents.length === 0 ? (
               <div className="py-8 text-center text-xs text-neutral-400">
-                No customer activity events recorded yet.
+                No customer activity events recorded in this period yet.
               </div>
             ) : (
               telemetry.liveEvents.map((ev) => (
@@ -508,17 +512,27 @@ export default function AdminAnalyticsLive({
                      ev.type === 'cart_add' ? '🛍️' : '👀'}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-bold text-neutral-900 dark:text-white leading-tight">
+                    <div className="text-xs font-bold text-neutral-900 dark:text-white leading-tight break-words">
                       {ev.title}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 flex items-center gap-1.5">
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 flex flex-wrap items-center gap-1.5">
+                      {ev.channel && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/60 text-[#E60067] dark:text-pink-300 font-semibold text-[10px]">
+                          {ev.channel}
+                        </span>
+                      )}
+                      {ev.device && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-neutral-200/70 dark:bg-neutral-700/70 text-neutral-700 dark:text-neutral-300 font-medium text-[10px]">
+                          {ev.device === 'Desktop' ? '💻' : ev.device === 'Tablet' ? '📟' : '📱'} {ev.device}
+                        </span>
+                      )}
                       {ev.city && (
-                        <>
+                        <span className="inline-flex items-center gap-0.5">
                           <MapPin className="w-3 h-3 text-pink-500" />
                           <span>{ev.city}{ev.state ? `, ${ev.state}` : ''}</span>
-                          <span>•</span>
-                        </>
+                        </span>
                       )}
+                      <span>•</span>
                       <span>{formatTimeAgo(ev.timestamp)}</span>
                     </div>
                   </div>

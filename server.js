@@ -833,6 +833,10 @@ app.post('/api/telemetry/session', async (req, res) => {
   if (!s.visitorId) {
     return res.status(400).json({ error: 'Missing visitorId' });
   }
+  const currentPage = String(s.currentPage || '/').slice(0, 120);
+  if (currentPage.startsWith('#admin')) {
+    return res.json({ success: true, ignored: true });
+  }
   const now = Date.now();
   try {
     await query(
@@ -868,7 +872,7 @@ app.post('/api/telemetry/session', async (req, res) => {
         Boolean(s.inCheckout),
         Boolean(s.reachedCheckout),
         Boolean(s.completedOrder),
-        String(s.currentPage || '/').slice(0, 120)
+        currentPage
       ]
     );
     res.json({ success: true });
@@ -877,14 +881,65 @@ app.post('/api/telemetry/session', async (req, res) => {
   }
 });
 
+app.post('/api/telemetry/event', async (req, res) => {
+  if (!isDatabaseReady()) {
+    return res.json({ success: false, skipped: true });
+  }
+  const e = req.body || {};
+  const page = String(e.page || '/').slice(0, 120);
+  if (page.startsWith('#admin')) {
+    return res.json({ success: true, ignored: true });
+  }
+  if (!e.type || !e.title) {
+    return res.status(400).json({ error: 'Missing event type or title' });
+  }
+  const createdAt = Number(e.timestamp) || Date.now();
+  const id = String(e.id || `evt_${createdAt}_${Math.random().toString(36).slice(2, 8)}`).slice(0, 96);
+  try {
+    await query(
+      `INSERT INTO telemetry_events (
+        id, visitor_id, session_id, type, title, page, device, channel, city, state, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      ON CONFLICT (id) DO NOTHING`,
+      [
+        id,
+        String(e.visitorId || 'anon').slice(0, 80),
+        String(e.sessionId || 'sess_anon').slice(0, 80),
+        String(e.type).slice(0, 40),
+        String(e.title).slice(0, 180),
+        page,
+        String(e.device || 'Mobile').slice(0, 32),
+        String(e.channel || 'Direct Storefront').slice(0, 64),
+        String(e.city || '').slice(0, 64),
+        String(e.state || '').slice(0, 64),
+        createdAt
+      ]
+    );
+    res.json({ success: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/telemetry/summary', async (req, res) => {
   if (!isDatabaseReady()) {
-    return res.json({ sessions: [], presence: { liveVisitors: 1, activeCarts: 0, activeCheckouts: 0 } });
+    return res.json({ sessions: [], events: [], presence: { liveVisitors: 0, activeCarts: 0, activeCheckouts: 0 } });
   }
   try {
-    const { rows } = await query(
-      `SELECT * FROM telemetry_sessions ORDER BY last_active DESC LIMIT 500`
-    );
+    const [sessionsRes, eventsRes] = await Promise.all([
+      query(
+        `SELECT * FROM telemetry_sessions
+         WHERE current_page NOT LIKE '#admin%'
+         ORDER BY last_active DESC
+         LIMIT 500`
+      ),
+      query(
+        `SELECT * FROM telemetry_events
+         WHERE page NOT LIKE '#admin%'
+         ORDER BY created_at DESC
+         LIMIT 80`
+      )
+    ]);
     const now = Date.now();
     const ACTIVE_WINDOW_MS = 90 * 1000;
 
@@ -892,7 +947,7 @@ app.get('/api/telemetry/summary', async (req, res) => {
     let activeCarts = 0;
     let activeCheckouts = 0;
 
-    const sessions = rows.map((r) => {
+    const sessions = sessionsRes.rows.map((r) => {
       const lastActive = Number(r.last_active) || 0;
       if (now - lastActive <= ACTIVE_WINDOW_MS) {
         liveVisitors++;
@@ -917,10 +972,25 @@ app.get('/api/telemetry/summary', async (req, res) => {
       };
     });
 
+    const events = eventsRes.rows.map((r) => ({
+      id: r.id,
+      visitorId: r.visitor_id,
+      sessionId: r.session_id,
+      type: r.type,
+      title: r.title,
+      page: r.page || '/',
+      device: r.device || 'Mobile',
+      channel: r.channel || 'Direct Storefront',
+      city: r.city || '',
+      state: r.state || '',
+      timestamp: Number(r.created_at) || now
+    }));
+
     res.json({
       sessions,
+      events,
       presence: {
-        liveVisitors: Math.max(1, liveVisitors),
+        liveVisitors,
         activeCarts,
         activeCheckouts
       }
