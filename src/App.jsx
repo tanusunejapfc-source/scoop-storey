@@ -133,7 +133,7 @@ export default function App() {
 
   // Live Visitor Presence & Telemetry Heartbeat
   useEffect(() => {
-    initLivePresence(cartItems, isCartOpen);
+    initLivePresence(cartItems, isCartOpen && requestedCheckoutStep !== 'cart');
     sendHeartbeat();
     trackPageView(window.location.hash || '/');
     const interval = setInterval(() => {
@@ -146,8 +146,8 @@ export default function App() {
 
   // Sync real-time cart & checkout status to all connected merchant dashboards
   useEffect(() => {
-    updateLivePresence(cartItems, isCartOpen);
-  }, [cartItems, isCartOpen]);
+    updateLivePresence(cartItems, isCartOpen && requestedCheckoutStep !== 'cart');
+  }, [cartItems, isCartOpen, requestedCheckoutStep]);
 
   // Apply dark mode class to html element ONLY when toggled
   useEffect(() => {

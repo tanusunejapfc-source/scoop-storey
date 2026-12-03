@@ -35,7 +35,7 @@ import WhatsAppIcon from './WhatsAppIcon';
 import { lookupPincode } from '../utils/pincodeApi';
 import { saveOrderToStore } from '../utils/orderStore';
 import { dispatchAllOrderNotifications } from '../utils/notificationService';
-import { trackCheckoutStarted, trackOrderCompleted } from '../utils/analyticsTelemetry';
+import { trackCheckoutStarted, trackOrderCompleted, updateLivePresence } from '../utils/analyticsTelemetry';
 import {
   getPaymentSettings,
   usePaymentSettings,
@@ -319,17 +319,20 @@ export default function CartDrawer({
     }
   }, [paymentMode, paymentSettings]);
 
-  // Ensure Meta Pixel InitiateCheckout + cloud checkout telemetry fire as soon as shopper enters checkout steps
+  // Ensure Meta Pixel InitiateCheckout + cloud checkout presence stay synced with active checkout steps
   useEffect(() => {
-    if (!isOpen || checkoutStep === 'cart' || !hasItems) {
+    const inCheckoutStep = Boolean(isOpen && checkoutStep !== 'cart' && hasItems);
+    if (!inCheckoutStep) {
       if (!isOpen) checkoutTrackedRef.current = false;
       return;
     }
+    updateLivePresence(cartItems, true);
     if (!checkoutTrackedRef.current) {
       checkoutTrackedRef.current = true;
-      trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount);
+      const contentIds = cartItems.map((it) => it.id).filter(Boolean);
+      trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount, contentIds);
     }
-  }, [isOpen, checkoutStep, hasItems, paymentBreakdown.finalTotalINR, totalItemCount]);
+  }, [isOpen, checkoutStep, hasItems, cartItems, paymentBreakdown.finalTotalINR, totalItemCount]);
 
   if (!isOpen) return null;
 
@@ -631,10 +634,6 @@ export default function CartDrawer({
     soundFX.playChime();
     const newId = `SS-${Math.floor(100000 + Math.random() * 900000)}`;
     setCurrentOrderId(newId);
-    if (!checkoutTrackedRef.current) {
-      checkoutTrackedRef.current = true;
-      trackCheckoutStarted(paymentBreakdown.finalTotalINR, totalItemCount);
-    }
     setCheckoutStep('upi_payment');
     setUpiRefError('');
     setTimeout(() => {
@@ -1066,11 +1065,13 @@ ${closingUserMsg}`;
     window.open(`https://wa.me/918199922653?text=${encoded}`, '_blank', 'noopener,noreferrer');
   };
 
+  const emailTrimmed = (addressData.email || '').trim();
+  const isEmailValidOrEmpty = !emailTrimmed || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed);
+
   const isAddressFilled = Boolean(
     addressData.fullName.trim() &&
     addressData.phone.replace(/\D/g, '').length === 10 &&
-    addressData.email && addressData.email.trim() &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addressData.email.trim()) &&
+    isEmailValidOrEmpty &&
     addressData.streetAddress.trim() &&
     addressData.city.trim() &&
     addressData.state.trim() &&

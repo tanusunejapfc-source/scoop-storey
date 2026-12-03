@@ -442,7 +442,7 @@ export function trackAddToCart(product, qty = 1) {
 /**
  * Real Checkout Step initiated
  */
-export function trackCheckoutStarted(totalINR, itemCount) {
+export function trackCheckoutStarted(totalINR, itemCount, contentIds = []) {
   const session = getOrCreateSession();
   if (session) {
     session.reachedCheckout = true;
@@ -459,12 +459,17 @@ export function trackCheckoutStarted(totalINR, itemCount) {
     timestamp: Date.now()
   });
 
-  // Meta Pixel InitiateCheckout
-  trackMetaPixel('InitiateCheckout', {
+  // Meta Pixel InitiateCheckout (with catalog content_ids + INR value for ad optimization)
+  const payload = {
     value: Number(totalINR) || 0,
     currency: 'INR',
     num_items: Number(itemCount) || 1
-  });
+  };
+  if (Array.isArray(contentIds) && contentIds.length > 0) {
+    payload.content_ids = contentIds.map(String);
+    payload.content_type = 'product';
+  }
+  trackMetaPixel('InitiateCheckout', payload);
 }
 
 /**
