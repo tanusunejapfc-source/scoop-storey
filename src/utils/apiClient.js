@@ -333,7 +333,7 @@ export async function syncTelemetryEventToCloud(payload) {
   try {
     return await requestJson('/api/telemetry/event', {
       method: 'POST',
-      body: payload,
+      body: JSON.stringify(payload)
     });
   } catch {
     return null;
