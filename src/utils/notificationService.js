@@ -103,13 +103,29 @@ export async function saveNotificationSettings(settings) {
   }
 }
 
+function formatOrderItemsForAlert(items = [], asHtml = false) {
+  return (items || [])
+    .map((item, idx) => {
+      const colorTag = item.selectedColor ? ` [${item.selectedColor}]` : '';
+      const header = asHtml
+        ? `  ${idx + 1}. <b>${item.name}</b>${colorTag} x${item.qty} — ₹${item.priceINR * item.qty}`
+        : `${idx + 1}. ${item.name}${colorTag} x${item.qty} = ₹${item.priceINR * item.qty}`;
+      if (Array.isArray(item.scoopedItems) && item.scoopedItems.length > 0) {
+        const subLines = item.scoopedItems
+          .map((s, sIdx) => `     ${asHtml ? '•' : '-'} ${sIdx + 1}. ${s.name}${s.category ? ` (${s.category})` : ''}${s.rarity ? ` [${s.rarity}]` : ''}`)
+          .join('\n');
+        return `${header}\n${subLines}`;
+      }
+      return header;
+    })
+    .join('\n');
+}
+
 /**
  * Format Order details for Telegram (HTML markup)
  */
 function formatTelegramMessage(order) {
-  const itemsText = (order.items || [])
-    .map((item, idx) => `  ${idx + 1}. <b>${item.name}</b>${item.selectedColor ? ` [${item.selectedColor}]` : ''} x${item.qty} — ₹${item.priceINR * item.qty}`)
-    .join('\n');
+  const itemsText = formatOrderItemsForAlert(order.items, true);
 
   const customer = order.customer || {};
   const addressLine = [
@@ -141,9 +157,7 @@ ${itemsText}
  */
 function formatEmailPayload(order, settings) {
   const customer = order.customer || {};
-  const itemsText = (order.items || [])
-    .map((item, idx) => `${idx + 1}. ${item.name} ${item.selectedColor ? `[Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
-    .join('\n');
+  const itemsText = formatOrderItemsForAlert(order.items, false);
 
   const fullAddress = `${customer.fullName || ''}\nPhone: +91 ${customer.phone || ''}\n${customer.email ? `Email: ${customer.email}\n` : ''}${customer.streetAddress || ''}\n${customer.landmark ? `Landmark: ${customer.landmark}\n` : ''}${customer.city || ''}, ${customer.state || ''} - ${customer.pincode || ''}`;
 

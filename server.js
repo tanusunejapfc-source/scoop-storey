@@ -461,6 +461,18 @@ app.post('/api/orders', async (req, res) => {
       isPartialCod: Boolean(order.isPartialCod)
     };
 
+    const sanitizeScoopHaul = (rawList) => {
+      if (!Array.isArray(rawList) || rawList.length === 0) return null;
+      return rawList.slice(0, 60).map((s) => ({
+        name: String(s?.name || 'Scoop Surprise').slice(0, 140),
+        category: s?.category ? String(s.category).slice(0, 64) : '',
+        rarity: s?.rarity ? String(s.rarity).slice(0, 32) : '',
+        charm: s?.charm ? String(s.charm).slice(0, 64) : '',
+        icon: s?.icon ? String(s.icon).slice(0, 12) : '✨',
+        color: s?.color ? String(s.color).slice(0, 24) : null
+      }));
+    };
+
     const sanitizedItems = (Array.isArray(order.items) ? order.items : []).map((it) => ({
       id: String(it.id || ''),
       name: String(it.name || 'Scoop Storey Item'),
@@ -468,7 +480,12 @@ app.post('/api/orders', async (req, res) => {
       qty: Math.max(1, Math.min(20, Math.floor(Number(it.qty || it.quantity || 1)))),
       image: it.image || '/images/deluxe-giftbox.webp',
       selectedColor: it.selectedColor || null,
-      selectedColorHex: it.selectedColorHex || null
+      selectedColorHex: it.selectedColorHex || null,
+      category: it.category ? String(it.category).slice(0, 80) : null,
+      badge: it.badge ? String(it.badge).slice(0, 64) : null,
+      description: it.description ? String(it.description).slice(0, 400) : null,
+      isScoopTier: Boolean(it.isScoopTier),
+      scoopedItems: sanitizeScoopHaul(it.scoopedItems)
     }));
 
     const createdAtIso = new Date(order.timestamp || Date.now()).toISOString();

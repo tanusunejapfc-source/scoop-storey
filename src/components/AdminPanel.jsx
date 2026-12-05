@@ -2565,47 +2565,131 @@ export default function AdminPanel({
                           </div>
 
                           {/* Ordered Products Breakdown */}
-                          <div className="space-y-1.5 pt-1">
+                          <div className="space-y-2 pt-1">
                             <span className="text-[11px] font-bold text-neutral-500 block uppercase tracking-wider">
                               Ordered Items ({ord.items?.length || 0}):
                             </span>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                              {ord.items?.map((it, idx) => (
-                                <div
-                                  key={idx}
-                                  className="p-2 rounded-xl bg-white dark:bg-neutral-900 border border-pink-100 dark:border-neutral-800 flex items-center gap-2 text-xs"
-                                >
-                                  <img
-                                    src={it.image || '/images/deluxe-giftbox.webp'}
-                                    alt={it.name}
-                                    onError={(e) => {
-                                      e.currentTarget.onerror = null;
-                                      e.currentTarget.src = '/images/deluxe-giftbox.webp';
-                                    }}
-                                    className="w-10 h-10 rounded-lg object-cover bg-pink-50 dark:bg-neutral-800 p-0.5 border border-pink-200/50 shrink-0"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <h6 className="font-bold text-neutral-900 dark:text-white truncate">
-                                      {it.name}
-                                    </h6>
-                                    {it.selectedColor && (
-                                      <div className="flex items-center gap-1 text-[10px] text-neutral-500">
-                                        {it.selectedColorHex && (
-                                          <span
-                                            className="w-2 h-2 rounded-full border border-black/20"
-                                            style={{ backgroundColor: it.selectedColorHex }}
-                                          />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                              {ord.items?.map((it, idx) => {
+                                const hasWonHaul = Array.isArray(it.scoopedItems) && it.scoopedItems.length > 0;
+                                const isScoopOrder = hasWonHaul || it.isScoopTier || /scoop/i.test(it.name || '');
+                                const matchedCatalogProduct = products.find(
+                                  (p) => p.id === it.id || (isScoopOrder && /mini|midi|big/i.test(it.name || '') && (p.name || '').toLowerCase().includes((it.name || '').match(/mini|midi|big/i)?.[0]?.toLowerCase() || '__none__'))
+                                );
+                                const effectiveDescription = it.description || matchedCatalogProduct?.description || '';
+                                const effectiveCategory = it.category || matchedCatalogProduct?.category || '';
+
+                                return (
+                                  <div
+                                    key={idx}
+                                    className={`p-3 rounded-xl bg-white dark:bg-neutral-900 border border-pink-100 dark:border-neutral-800 space-y-2.5 text-xs ${
+                                      hasWonHaul || isScoopOrder ? 'md:col-span-2' : ''
+                                    }`}
+                                  >
+                                    <div className="flex items-start gap-2.5">
+                                      <img
+                                        src={it.image || '/images/deluxe-giftbox.webp'}
+                                        alt={it.name}
+                                        onError={(e) => {
+                                          e.currentTarget.onerror = null;
+                                          e.currentTarget.src = '/images/deluxe-giftbox.webp';
+                                        }}
+                                        className="w-12 h-12 rounded-lg object-cover bg-pink-50 dark:bg-neutral-800 p-0.5 border border-pink-200/50 shrink-0"
+                                      />
+                                      <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                          <h6 className="font-bold text-neutral-900 dark:text-white leading-snug break-words">
+                                            {it.name}
+                                          </h6>
+                                          <span className="text-pink-600 dark:text-pink-400 font-extrabold text-xs shrink-0">
+                                            ₹{it.priceINR} × {it.qty} = ₹{(it.priceINR || 0) * (it.qty || 1)}
+                                          </span>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                          {it.id && (
+                                            <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-neutral-500 dark:text-neutral-400">
+                                              {it.id}
+                                            </span>
+                                          )}
+                                          {effectiveCategory && (
+                                            <span className="px-1.5 py-0.5 rounded bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 font-semibold">
+                                              {effectiveCategory}
+                                            </span>
+                                          )}
+                                          {it.selectedColor && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 font-semibold">
+                                              {it.selectedColorHex && (
+                                                <span
+                                                  className="w-2 h-2 rounded-full border border-black/20"
+                                                  style={{ backgroundColor: it.selectedColorHex }}
+                                                />
+                                              )}
+                                              Color: {it.selectedColor}
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {effectiveDescription && (
+                                          <p className="text-[11px] text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                                            {effectiveDescription}
+                                          </p>
                                         )}
-                                        <span>Color: {it.selectedColor}</span>
                                       </div>
-                                    )}
-                                    <span className="text-pink-600 dark:text-pink-400 font-extrabold text-[11px]">
-                                      x{it.qty} = ₹{it.priceINR * it.qty}
-                                    </span>
+                                    </div>
+
+                                    {hasWonHaul ? (
+                                      <div className="pt-2 border-t border-pink-100 dark:border-neutral-800 space-y-1.5">
+                                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B81D24] dark:text-pink-400 block">
+                                          Won Scoop Items to Pack ({it.scoopedItems.length}):
+                                        </span>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                                          {it.scoopedItems.map((scoop, sIdx) => (
+                                            <div
+                                              key={sIdx}
+                                              className="px-2 py-1.5 rounded-lg bg-pink-50/70 dark:bg-neutral-800/80 border border-pink-100 dark:border-neutral-700 flex items-center justify-between gap-2 text-[11px]"
+                                            >
+                                              <div className="flex items-center gap-1.5 min-w-0">
+                                                <span className="shrink-0">{scoop.icon || '✨'}</span>
+                                                <div className="min-w-0">
+                                                  <div className="font-bold text-neutral-900 dark:text-white leading-tight break-words">
+                                                    {sIdx + 1}. {scoop.name}
+                                                  </div>
+                                                  {(scoop.category || scoop.charm) && (
+                                                    <div className="text-[9.5px] text-neutral-500 dark:text-neutral-400">
+                                                      {[scoop.category, scoop.charm ? `Charm: ${scoop.charm}` : ''].filter(Boolean).join(' • ')}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              </div>
+                                              {scoop.rarity && (
+                                                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
+                                                  scoop.rarity === 'Legendary'
+                                                    ? 'bg-amber-300 text-amber-950'
+                                                    : scoop.rarity === 'Epic'
+                                                    ? 'bg-purple-600 text-white'
+                                                    : scoop.rarity === 'Rare'
+                                                    ? 'bg-pink-600 text-white'
+                                                    : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200'
+                                                }`}>
+                                                  {scoop.rarity}
+                                                </span>
+                                              )}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : isScoopOrder ? (
+                                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[10.5px] text-amber-900 dark:text-amber-300">
+                                        {it.id?.startsWith('custom-scoop-')
+                                          ? 'ℹ️ This custom 3D scoop order was placed before per-item scoop haul tracking went live — pack using tier count above & customer note below.'
+                                          : '✨ Handpicked mystery scoop tier — pack assorted items per tier count & customer notes below.'}
+                                      </div>
+                                    ) : null}
                                   </div>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           </div>
 

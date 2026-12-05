@@ -330,7 +330,12 @@ export function exportOrdersToCourierCSV(ordersList) {
   const rows = ordersList.map(order => {
     const cust = order.customer || {};
     const itemsSummary = (order.items || [])
-      .map(it => `${it.name}${it.selectedColor ? ` [${it.selectedColor}]` : ''} (x${it.qty})`)
+      .map(it => {
+        const subItems = Array.isArray(it.scoopedItems) && it.scoopedItems.length > 0
+          ? ` {Includes: ${it.scoopedItems.map(s => s.name).filter(Boolean).join(', ')}}`
+          : '';
+        return `${it.name}${it.selectedColor ? ` [${it.selectedColor}]` : ''}${subItems} (x${it.qty})`;
+      })
       .join(' + ');
 
     return [

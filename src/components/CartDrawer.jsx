@@ -43,6 +43,10 @@ import {
   getQrDisplayUrl,
   buildAppUpiUri
 } from '../utils/paymentStore';
+import { DEFAULT_PRODUCTS } from '../utils/productStore';
+import { removeItemsFromWishlist } from '../utils/wishlistStore';
+import { fetchDiscountsFromCloud } from './admin/AdminDiscountsCMS';
+import { uploadPaymentProofToCloud } from '../utils/apiClient';
 
 const UPI_QUICK_APPS = [
   {
@@ -66,10 +70,6 @@ const UPI_QUICK_APPS = [
     accent: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
   }
 ];
-import { DEFAULT_PRODUCTS } from '../utils/productStore';
-import { removeItemsFromWishlist } from '../utils/wishlistStore';
-import { fetchDiscountsFromCloud } from './admin/AdminDiscountsCMS';
-import { uploadPaymentProofToCloud } from '../utils/apiClient';
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
@@ -86,6 +86,31 @@ function getDefaultPaymentMode(settings = {}) {
   if (settings?.partialCodEnabled) return 'partial_cod';
   if (settings?.fullCodEnabled !== false) return 'full_cod';
   return 'full_prepaid';
+}
+
+function sanitizeScoopHaul(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return null;
+  return rawList.slice(0, 60).map((s) => ({
+    name: String(s?.name || 'Scoop Surprise'),
+    category: s?.category ? String(s.category) : '',
+    rarity: s?.rarity ? String(s.rarity) : '',
+    charm: s?.charm ? String(s.charm) : '',
+    icon: s?.icon ? String(s.icon) : '✨',
+    color: s?.color ? String(s.color) : null
+  }));
+}
+
+function formatOrderItemsSummary(items = []) {
+  return (items || [])
+    .map((item) => {
+      const base = `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`;
+      if (Array.isArray(item.scoopedItems) && item.scoopedItems.length > 0) {
+        const sub = item.scoopedItems.map((s, idx) => `   ${idx + 1}. ${s.name}${s.rarity ? ` (${s.rarity})` : ''}`).join('\n');
+        return `${base}\n${sub}`;
+      }
+      return base;
+    })
+    .join('\n');
 }
 
 export default function CartDrawer({
@@ -210,6 +235,22 @@ export default function CartDrawer({
     }
     return Number(fallbackPrice || 0);
   };
+
+  const buildCleanOrderItems = (rawItems = []) =>
+    rawItems.map((item) => ({
+      id: item.id || '',
+      name: item.name || 'Scoop Storey Item',
+      priceINR: getAuthoritativePrice(item.id, item.priceINR),
+      qty: Math.max(1, Math.min(20, Math.floor(Number(item.qty || 1)))),
+      image: item.image || (Array.isArray(item.images) && item.images[0]) || '/images/deluxe-giftbox.webp',
+      selectedColor: item.selectedColor || null,
+      selectedColorHex: item.selectedColorHex || null,
+      category: item.category || null,
+      badge: item.badge || null,
+      description: item.description ? String(item.description).slice(0, 400) : null,
+      isScoopTier: Boolean(item.isScoopTier),
+      scoopedItems: sanitizeScoopHaul(item.scoopedItems)
+    }));
 
   // Cart totals & calculations with authoritative prices
   const totalItemCount = cartItems.reduce((acc, item) => acc + Math.max(1, Math.min(20, Math.floor(Number(item.qty || 1)))), 0);
@@ -709,9 +750,7 @@ export default function CartDrawer({
     soundFX.playPop(700);
     soundFX.playChime();
 
-    const orderItemsSummary = cartItems
-      .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
-      .join('\n');
+    const orderItemsSummary = formatOrderItemsSummary(cartItems);
 
     const msg = `Hi Scoop Storey! 🎀 Mujhe yeh cute goodies order karne hain:
 
@@ -771,15 +810,7 @@ Maine bag me items select kar liye hain. Please delivery address & payment detai
     });
 
     const newId = currentOrderId || `SS-COD-${Math.floor(100000 + Math.random() * 900000)}`;
-    const cleanItems = cartItems.map(item => ({
-      id: item.id || '',
-      name: item.name || 'Scoop Storey Item',
-      priceINR: getAuthoritativePrice(item.id, item.priceINR),
-      qty: Math.max(1, Math.min(20, Math.floor(Number(item.qty || 1)))),
-      image: item.image || (Array.isArray(item.images) && item.images[0]) || '/images/deluxe-giftbox.webp',
-      selectedColor: item.selectedColor || null,
-      selectedColorHex: item.selectedColorHex || null
-    }));
+    const cleanItems = buildCleanOrderItems(cartItems);
 
     const finalPayableOnDelivery = paymentBreakdown.finalTotalINR;
 
@@ -817,9 +848,7 @@ Maine bag me items select kar liye hain. Please delivery address & payment detai
 
     finalizeSubmittedOrder(cleanItems, newOrder);
 
-    const orderItemsSummary = cleanItems
-      .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
-      .join('\n');
+    const orderItemsSummary = formatOrderItemsSummary(cleanItems);
 
     const msg = `Hi Scoop Storey! 🎀 Maine Cash on Delivery (COD) order place kiya hai!
 
@@ -868,15 +897,7 @@ Mera address verified hai. Please parcel pack karke dispatch kar dijiye! ✨`;
     });
 
     const newId = currentOrderId || `SS-${Math.floor(100000 + Math.random() * 900000)}`;
-    const cleanItems = cartItems.map(item => ({
-      id: item.id || '',
-      name: item.name || 'Scoop Storey Item',
-      priceINR: getAuthoritativePrice(item.id, item.priceINR),
-      qty: Math.max(1, Math.min(20, Math.floor(Number(item.qty || 1)))),
-      image: item.image || (Array.isArray(item.images) && item.images[0]) || '/images/deluxe-giftbox.webp',
-      selectedColor: item.selectedColor || null,
-      selectedColorHex: item.selectedColorHex || null
-    }));
+    const cleanItems = buildCleanOrderItems(cartItems);
 
     const isPartialCod = Boolean(paymentBreakdown.isPartialCod);
     const newOrder = {
@@ -912,9 +933,7 @@ Mera address verified hai. Please parcel pack karke dispatch kar dijiye! ✨`;
 
     finalizeSubmittedOrder(cleanItems, newOrder);
 
-    const orderItemsSummary = cleanItems
-      .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
-      .join('\n');
+    const orderItemsSummary = formatOrderItemsSummary(cleanItems);
 
     const msg = `Hi Scoop Storey! 🎀 Mera Order book kar dijiye!
 
@@ -950,19 +969,7 @@ Maine delivery details enter kar di hain. Please payment method confirm karke pa
     const hasScreenshot = Boolean(paymentScreenshot);
     const utrDisplay = hasScreenshot ? 'Screenshot Attached' : 'Proof on WhatsApp';
 
-    const cleanItems = cartItems.map(item => {
-      const verifiedPrice = getAuthoritativePrice(item.id, item.priceINR);
-      const verifiedQty = Math.max(1, Math.min(20, Math.floor(Number(item.qty || 1))));
-      return {
-        id: item.id || '',
-        name: item.name || 'Scoop Storey Item',
-        priceINR: verifiedPrice,
-        qty: verifiedQty,
-        image: item.image || (Array.isArray(item.images) && item.images[0]) || '/images/deluxe-giftbox.webp',
-        selectedColor: item.selectedColor || null,
-        selectedColorHex: item.selectedColorHex || null
-      };
-    });
+    const cleanItems = buildCleanOrderItems(cartItems);
 
     const isFullCod = Boolean(paymentBreakdown.isFullCod);
     const isPartialCod = Boolean(paymentBreakdown.isPartialCod);
@@ -1009,9 +1016,7 @@ Maine delivery details enter kar di hain. Please payment method confirm karke pa
     finalizeSubmittedOrder(cleanItems, newOrder);
 
     // 4. Send on WhatsApp
-    const orderItemsSummary = cleanItems
-      .map(item => `• ${item.name}${item.selectedColor ? ` [Color: ${item.selectedColor}]` : ''} x${item.qty} = ₹${item.priceINR * item.qty}`)
-      .join('\n');
+    const orderItemsSummary = formatOrderItemsSummary(cleanItems);
 
     const paymentSummaryText = isFullCod
       ? `📦 PAYMENT TYPE: 100% Cash on Delivery (₹0 Advance)
@@ -2526,13 +2531,31 @@ ${closingUserMsg}`;
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <h5 className="font-display font-bold text-xs sm:text-sm text-neutral-900 dark:text-white truncate">
+                            <h5 className="font-display font-bold text-xs sm:text-sm text-neutral-900 dark:text-white leading-snug break-words">
                               {item.name}
                             </h5>
                             <span className="font-display font-black text-xs sm:text-sm text-[#B81D24] dark:text-pink-400 shrink-0">
                               ₹{item.priceINR * item.qty}
                             </span>
                           </div>
+
+                          {Array.isArray(item.scoopedItems) && item.scoopedItems.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {item.scoopedItems.slice(0, 4).map((s, sIdx) => (
+                                <span
+                                  key={sIdx}
+                                  className="px-1.5 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/50 text-[10px] font-semibold text-pink-700 dark:text-pink-300 border border-pink-100 dark:border-pink-900/40"
+                                >
+                                  {s.icon || '✨'} {s.name}
+                                </span>
+                              ))}
+                              {item.scoopedItems.length > 4 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-[10px] font-bold text-neutral-500">
+                                  +{item.scoopedItems.length - 4} more
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                           {item.selectedColor && (
                             <div className="flex items-center gap-1.5 mt-0.5">

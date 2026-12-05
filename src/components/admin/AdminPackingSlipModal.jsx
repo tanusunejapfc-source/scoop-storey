@@ -83,7 +83,7 @@ export default function AdminPackingSlipModal({
                 Date: {formattedDate}
               </span>
               <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-neutral-100 border border-neutral-300">
-                {order.isPartialCod ? 'PARTIAL COD' : 'PREPAID ORDER'}
+                {order.isFullCod ? 'CASH ON DELIVERY (COD)' : order.isPartialCod ? 'PARTIAL COD' : 'PREPAID ORDER'}
               </span>
             </div>
           </div>
@@ -158,19 +158,37 @@ export default function AdminPackingSlipModal({
               <tbody className="divide-y divide-neutral-200">
                 {(order.items || []).map((it, idx) => (
                   <tr key={idx}>
-                    <td className="p-2.5 text-center">
-                      <div className="w-4 h-4 rounded border-2 border-neutral-400 mx-auto" />
+                    <td className="p-2.5 text-center align-top">
+                      <div className="w-4 h-4 rounded border-2 border-neutral-400 mx-auto mt-0.5" />
                     </td>
-                    <td className="p-2.5 font-bold text-neutral-900">
-                      {it.name}
+                    <td className="p-2.5 font-bold text-neutral-900 align-top">
+                      <div>{it.name}</div>
+                      {it.description && (
+                        <div className="text-[10px] font-medium text-neutral-500 mt-0.5">{it.description}</div>
+                      )}
+                      {Array.isArray(it.scoopedItems) && it.scoopedItems.length > 0 && (
+                        <div className="mt-1.5 pt-1.5 border-t border-dashed border-neutral-200 space-y-0.5 text-[10px] font-medium text-neutral-700">
+                          <div className="font-extrabold uppercase tracking-wider text-neutral-500">
+                            Inside This Scoop ({it.scoopedItems.length} Items):
+                          </div>
+                          {it.scoopedItems.map((s, sIdx) => (
+                            <div key={sIdx}>
+                              {sIdx + 1}. {s.name}
+                              {s.category ? ` (${s.category})` : ''}
+                              {s.charm ? ` • Charm: ${s.charm}` : ''}
+                              {s.rarity ? ` [${s.rarity}]` : ''}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
-                    <td className="p-2.5 text-neutral-600 font-semibold">
-                      {it.selectedColor || 'Standard'}
+                    <td className="p-2.5 text-neutral-600 font-semibold align-top">
+                      {it.selectedColor || it.category || 'Standard'}
                     </td>
-                    <td className="p-2.5 text-center font-bold">
+                    <td className="p-2.5 text-center font-bold align-top">
                       {it.qty || 1}
                     </td>
-                    <td className="p-2.5 text-right font-mono font-bold">
+                    <td className="p-2.5 text-right font-mono font-bold align-top">
                       ₹{(it.priceINR || 0) * (it.qty || 1)}
                     </td>
                   </tr>
@@ -182,7 +200,16 @@ export default function AdminPackingSlipModal({
           {/* Financial Summary */}
           <div className="border-t-2 border-neutral-900 pt-3 flex items-center justify-between">
             <div className="text-xs">
-              {order.isPartialCod ? (
+              {order.isFullCod ? (
+                <div>
+                  <span className="text-amber-800 font-black block">
+                    ⚠️ CASH ON DELIVERY: COLLECT ₹{order.balanceDueOnDeliveryINR || order.totalINR}
+                  </span>
+                  <span className="text-[10px] text-neutral-500 font-medium">
+                    Payable in cash / UPI to courier on delivery
+                  </span>
+                </div>
+              ) : order.isPartialCod ? (
                 <div>
                   <span className="text-amber-800 font-black block">
                     ⚠️ CASH TO COLLECT: ₹{order.balanceDueOnDeliveryINR}
