@@ -2085,37 +2085,42 @@ export const PRODUCTS = [
   },
   {
     "id": "kitty-bag-combo-499",
-    "name": "Fluffy Kitty Duo — 2 Cute Cat Crossbody Bags Combo 🐱💖",
+    "name": "Fluffy Kitty Plush Crossbody Sling Bag 🐱💖",
     "category": "Korean wallets and bags",
-    "badge": "Reel Viral Combo • 50% OFF 🔥",
+    "badge": "Trending Reel • ₹499 Free Shipping 🔥",
     "priceINR": 499,
-    "mrpINR": 998,
+    "mrpINR": 899,
     "image": "/images/products/kitty-bag-combo-499.jpg",
     "images": [
       "/images/products/kitty-bag-combo-499.jpg",
       "/images/products/kitty-bag-combo-reel.jpg"
     ],
-    "description": "Get BOTH viral Fluffy Kitty Crossbody Sling Bags together at just ₹499! Includes the Cream-White Calico Kitty Sling Bag (yellow kawaii eyes & gold pearl zipper charm) AND the Siamese Brown-Cream Kitty Sling Bag with adjustable crossbody straps. Super soft plush fur, lightweight everyday size for phone, lipstick & keys, gift-ready packaging, and qualifies for FREE Delivery across India!",
+    "description": "Ultra-soft & fluffy Plush Kitty Crossbody Sling Bag at just ₹499 per piece with FREE Shipping! Choose between adorable White-Brown (Calico Kitty with yellow kawaii eyes & pearl zipper charm) or Brown-White (Siamese Kitty). Features a smooth zipper compartment for your phone, lipstick & keys plus an adjustable crossbody strap — perfect for college, outings & gifting!",
     "includes": [
-      "1 × Cream-White Calico Plush Kitty Crossbody Bag (Pearl Charm Zipper)",
-      "1 × Siamese Brown-Cream Plush Kitty Crossbody Bag",
-      "2 × Adjustable Crossbody Shoulder Straps",
+      "1 × Fluffy Plush Kitty Crossbody Sling Bag (Choose White-Brown or Brown-White)",
+      "1 × Adjustable Vegan Leather Crossbody Shoulder Strap",
+      "Smooth Gold Zipper with Pearl Charm Detail",
       "FREE Express Shipping Across India (₹499+ Unlocked)"
     ],
     "colors": [
       {
-        "hex": "#F5E6D3",
-        "name": "Both Bags Combo (White + Brown)",
+        "hex": "#F5EFE6",
+        "name": "White-Brown (Calico Kitty)",
         "image": "/images/products/kitty-bag-combo-499.jpg"
+      },
+      {
+        "hex": "#6E4B3A",
+        "name": "Brown-White (Siamese Kitty)",
+        "image": "/images/products/kitty-bag-combo-reel.jpg"
       }
     ],
     "specifications": {
-      "Combo Set": "2 Plush Kitty Crossbody Bags (White-Cream Calico + Siamese Brown)",
+      "Pack Size": "1 Piece (Select White-Brown or Brown-White Variant)",
       "Material": "Ultra-Soft Faux Plush Fur with Smooth Inner Lining",
       "Closure": "Smooth Gold Zipper with Kawaii Pearl Charm",
-      "Strap": "Adjustable Vegan Leather Crossbody Sling Strap",
-      "Ideal For": "College, Outings, Bestie Matching & Kawaii Gifts",
-      "Shipping": "FREE Delivery Across India (₹499+ Qualifying Order)"
+      "Strap": "Adjustable Crossbody Sling Strap",
+      "Ideal For": "College, Everyday Outings & Cute Gifts",
+      "Shipping": "FREE Delivery Across India"
     },
     "inStock": true
   }
