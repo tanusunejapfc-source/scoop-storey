@@ -40,6 +40,7 @@ import {
   getPaymentSettings,
   usePaymentSettings,
   calculatePaymentBreakdown,
+  calculateShippingFee,
   getQrDisplayUrl,
   buildAppUpiUri
 } from '../utils/paymentStore';
@@ -278,15 +279,16 @@ export default function CartDrawer({
   }, [subtotalINR, appliedCoupon, appliedDiscount]);
 
   // Shipping Rules:
-  // - FREE Shipping on all orders >= ₹499 net items total (or with free shipping coupon)
-  // - Flat ₹49 Standard Delivery on orders below ₹499
-  const FREE_SHIPPING_THRESHOLD = 499;
-  const FLAT_SHIPPING_FEE = 49;
+  // Shipping & Order Total (live-synced with Admin Delivery Settings)
   const itemsNetINR = Math.max(0, subtotalINR - discountAmountINR);
-  const isFreeShipping = totalItemCount > 0 && (itemsNetINR >= FREE_SHIPPING_THRESHOLD || appliedCoupon?.type === 'shipping');
-  const shippingINR = totalItemCount === 0 || isFreeShipping ? 0 : FLAT_SHIPPING_FEE;
+  const shippingPolicy = calculateShippingFee(totalItemCount, itemsNetINR, paymentSettings, appliedCoupon);
+  const FREE_SHIPPING_THRESHOLD = shippingPolicy.freeThreshold;
+  const FLAT_SHIPPING_FEE = shippingPolicy.feeBelow;
+  const isFreeShipping = shippingPolicy.isFreeShipping;
+  const isAlwaysFreeShipping = shippingPolicy.isAlwaysFree;
+  const shippingINR = shippingPolicy.shippingINR;
   const totalINR = totalItemCount === 0 ? 0 : itemsNetINR + shippingINR;
-  const amountNeededForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - itemsNetINR);
+  const amountNeededForFreeShipping = shippingPolicy.amountNeeded;
 
   // Partial COD & Payment Breakdown
   // Dedicated Partial COD preview (always calculated with 'partial_cod' mode)
@@ -1179,7 +1181,11 @@ ${closingUserMsg}`;
             <div className="px-4 py-2 bg-gradient-to-r from-emerald-50 via-pink-50/60 to-emerald-50 dark:from-emerald-950/40 dark:via-[#261835] dark:to-emerald-950/40 border-b border-emerald-200/60 dark:border-emerald-900/40 flex items-center justify-between text-xs font-bold text-emerald-800 dark:text-emerald-300">
               <span className="flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>🎉 Yay! You Unlocked FREE Delivery Across India! ✨</span>
+                <span>
+                  {isAlwaysFreeShipping
+                    ? '🎉 100% FREE Delivery Across India on All Orders! ✨'
+                    : '🎉 Yay! You Unlocked FREE Delivery Across India! ✨'}
+                </span>
               </span>
               <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-emerald-200/80 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200">
                 FREE
@@ -1189,10 +1195,10 @@ ${closingUserMsg}`;
             <div className="px-4 py-2 bg-gradient-to-r from-pink-50 via-purple-50/60 to-pink-50 dark:from-pink-950/40 dark:via-[#261835] dark:to-purple-950/40 border-b border-pink-200/60 dark:border-pink-900/40 flex items-center justify-between text-xs font-bold text-pink-800 dark:text-pink-300">
               <span className="flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
-                <span>🚚 FREE Delivery on orders ₹499+ (Only ₹49 below)</span>
+                <span>🚚 FREE Delivery on orders ₹{FREE_SHIPPING_THRESHOLD}+ (Only ₹{FLAT_SHIPPING_FEE} below)</span>
               </span>
               <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-pink-100 dark:bg-pink-900/60 text-pink-700 dark:text-pink-200">
-                ₹499 FREE
+                ₹{FREE_SHIPPING_THRESHOLD} FREE
               </span>
             </div>
           )}
@@ -1455,7 +1461,7 @@ ${closingUserMsg}`;
                         ₹{totalINR}
                       </span>
                       <span className="text-[11px] text-neutral-500 block">
-                        {isFreeShipping ? '100% Free Express Delivery • Instant Dispatch Priority ⚡' : `Standard Delivery: ₹${shippingINR} (Free above ₹499)`}
+                        {isFreeShipping ? '100% Free Express Delivery • Instant Dispatch Priority ⚡' : `Standard Delivery: ₹${shippingINR} (Free above ₹${FREE_SHIPPING_THRESHOLD})`}
                       </span>
                     </div>
                     <div className="text-right">
@@ -2030,13 +2036,15 @@ ${closingUserMsg}`;
                         <span>Delivery (Across India)</span>
                         {isFreeShipping && (
                           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                            FREE ₹499+
+                            {isAlwaysFreeShipping ? 'FREE DELIVERY' : `FREE ₹${FREE_SHIPPING_THRESHOLD}+`}
                           </span>
                         )}
                       </span>
                       {isFreeShipping ? (
                         <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <span className="line-through text-neutral-400 font-normal text-[11px]">₹49</span>
+                          {!isAlwaysFreeShipping && FLAT_SHIPPING_FEE > 0 && (
+                            <span className="line-through text-neutral-400 font-normal text-[11px]">₹{FLAT_SHIPPING_FEE}</span>
+                          )}
                           <span>FREE</span>
                         </span>
                       ) : (
@@ -2467,7 +2475,7 @@ ${closingUserMsg}`;
                     <span className="text-[11px] font-black">
                       {!isFreeShipping ? (
                         <span className="text-[#B81D24] dark:text-pink-400">
-                          ₹{itemsNetINR}/₹499
+                          ₹{itemsNetINR}/₹{FREE_SHIPPING_THRESHOLD}
                         </span>
                       ) : (
                         <span className="text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1">
@@ -2487,10 +2495,12 @@ ${closingUserMsg}`;
                       }`}
                       style={{
                         width: !isFreeShipping
-                          ? `${Math.max(6, (itemsNetINR / FREE_SHIPPING_THRESHOLD) * 60)}%`
-                          : itemsNetINR < 999
-                            ? `${60 + Math.min(40, ((itemsNetINR - 499) / 500) * 40)}%`
-                            : '100%'
+                          ? `${Math.max(6, (itemsNetINR / Math.max(1, FREE_SHIPPING_THRESHOLD)) * 60)}%`
+                          : isAlwaysFreeShipping
+                            ? `${Math.max(8, Math.min(100, (itemsNetINR / 999) * 100))}%`
+                            : itemsNetINR < 999
+                              ? `${60 + Math.min(40, Math.max(0, ((itemsNetINR - FREE_SHIPPING_THRESHOLD) / Math.max(1, 999 - FREE_SHIPPING_THRESHOLD)) * 40))}%`
+                              : '100%'
                       }}
                     />
                   </div>
@@ -2498,7 +2508,11 @@ ${closingUserMsg}`;
                   {/* Milestone Icons */}
                   <div className="flex items-center justify-between text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 pt-0.5">
                     <span className={isFreeShipping ? 'text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1' : ''}>
-                      {isFreeShipping ? '✓ ₹499 Free Shipping Unlocked' : '₹499 Free Shipping'}
+                      {isAlwaysFreeShipping
+                        ? '✓ Free Shipping (All Orders)'
+                        : isFreeShipping
+                          ? `✓ ₹${FREE_SHIPPING_THRESHOLD} Free Shipping Unlocked`
+                          : `₹${FREE_SHIPPING_THRESHOLD} Free Shipping`}
                     </span>
                     <span className={itemsNetINR >= 999 ? 'text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1' : ''}>
                       {itemsNetINR >= 999 ? '✓ VIP Deluxe Box' : '₹999 VIP Box 👑'}
@@ -2627,12 +2641,12 @@ ${closingUserMsg}`;
                         </h5>
                       </div>
                       <span className="text-[10px] font-bold text-[#B81D24] dark:text-pink-300 bg-pink-100 dark:bg-pink-950 px-2 py-0.5 rounded-full">
-                        Save ₹49 ✨
+                        Save ₹{FLAT_SHIPPING_FEE} ✨
                       </span>
                     </div>
 
                     <p className="text-[11px] text-[#554664] dark:text-[#D5CBE2] font-medium">
-                      Add any cute treat below under ₹250 to save ₹49 shipping & get free delivery:
+                      Add any cute treat below under ₹250 to save ₹{FLAT_SHIPPING_FEE} shipping & get free delivery:
                     </p>
 
                     <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1.5 scrollbar-none">
@@ -2752,13 +2766,15 @@ ${closingUserMsg}`;
                     <span>Delivery (Across India)</span>
                     {isFreeShipping && (
                       <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                        FREE ₹499+
+                        {isAlwaysFreeShipping ? 'FREE DELIVERY' : `FREE ₹${FREE_SHIPPING_THRESHOLD}+`}
                       </span>
                     )}
                   </span>
                   {isFreeShipping ? (
                     <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <span className="line-through text-neutral-400 font-normal text-[11px]">₹49</span>
+                      {!isAlwaysFreeShipping && FLAT_SHIPPING_FEE > 0 && (
+                        <span className="line-through text-neutral-400 font-normal text-[11px]">₹{FLAT_SHIPPING_FEE}</span>
+                      )}
                       <span>FREE</span>
                     </span>
                   ) : (

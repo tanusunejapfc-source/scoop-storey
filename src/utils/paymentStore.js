@@ -21,7 +21,11 @@ export const DEFAULT_PAYMENT_SETTINGS = {
   partialCodInstructions: 'Pay small advance via UPI to confirm booking; balance in Cash on delivery.',
   // 3. 100% Cash on Delivery (Full COD) Settings
   fullCodEnabled: true,
-  codFee: 49 // Extra courier collection charge for Full COD (0 = Free COD)
+  codFee: 49, // Extra courier collection charge for Full COD (0 = Free COD)
+  // 4. Delivery Charges & Free Shipping Settings
+  deliveryChargeEnabled: true, // true = charge fee below threshold; false = 100% Free Delivery on all orders
+  deliveryFeeBelowThreshold: 49, // Flat shipping fee below freeDeliveryThreshold (0 = Free)
+  freeDeliveryThreshold: 499 // Net order subtotal required for free shipping (0 = Always Free)
 };
 
 export function getPaymentSettings() {
@@ -282,5 +286,72 @@ export function getQrDisplayUrl(settings, amount = 0, orderId = '') {
     orderId
   });
   return `https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=${encodeURIComponent(upiUri)}&bgcolor=FFFFFF&color=231733&qzone=2`;
+}
+
+/**
+ * Compute shipping fee and threshold status from live payment settings.
+ * When `deliveryChargeEnabled` is false (or fee/threshold is 0), all orders ship FREE.
+ */
+export function calculateShippingFee(
+  itemCount,
+  itemsNetINR,
+  settings = DEFAULT_PAYMENT_SETTINGS,
+  coupon = null
+) {
+  const deliveryEnabled = settings?.deliveryChargeEnabled !== false;
+  const rawThreshold = Number(settings?.freeDeliveryThreshold);
+  const freeThreshold =
+    Number.isFinite(rawThreshold) && rawThreshold >= 0
+      ? Math.round(rawThreshold)
+      : DEFAULT_PAYMENT_SETTINGS.freeDeliveryThreshold;
+  const rawFee = Number(settings?.deliveryFeeBelowThreshold);
+  const feeBelow =
+    deliveryEnabled && Number.isFinite(rawFee) && rawFee > 0
+      ? Math.round(rawFee)
+      : 0;
+  const hasItems = Number(itemCount) > 0;
+  const netAmount = Math.max(0, Number(itemsNetINR) || 0);
+  const hasShippingCoupon = coupon?.type === 'shipping';
+  const isAlwaysFree = !deliveryEnabled || feeBelow === 0 || freeThreshold === 0;
+  const isFreeShipping =
+    hasItems && (isAlwaysFree || hasShippingCoupon || netAmount >= freeThreshold);
+  const shippingINR = !hasItems || isFreeShipping ? 0 : feeBelow;
+  const amountNeeded = isAlwaysFree ? 0 : Math.max(0, freeThreshold - netAmount);
+
+  return {
+    deliveryEnabled,
+    feeBelow,
+    freeThreshold,
+    isAlwaysFree,
+    isFreeShipping,
+    shippingINR,
+    amountNeeded,
+    hasThresholdDiscount: !isAlwaysFree && feeBelow > 0
+  };
+}
+
+/**
+ * Shared human-readable shipping policy strings derived from live Admin settings.
+ */
+export function getShippingPolicyText(settings = DEFAULT_PAYMENT_SETTINGS) {
+  const { isAlwaysFree, feeBelow, freeThreshold } = calculateShippingFee(1, 0, settings);
+  if (isAlwaysFree) {
+    return {
+      isAlwaysFree: true,
+      feeBelow: 0,
+      freeThreshold: 0,
+      shortBadge: 'Free Delivery',
+      bannerText: '100% Free Express Delivery Across India',
+      subText: 'Zero shipping charges on all orders • No minimum items needed'
+    };
+  }
+  return {
+    isAlwaysFree: false,
+    feeBelow,
+    freeThreshold,
+    shortBadge: `Free ₹${freeThreshold}+`,
+    bannerText: `FREE Express Delivery on orders ₹${freeThreshold}+ (Flat ₹${feeBelow} below ₹${freeThreshold})`,
+    subText: `Flat ₹${feeBelow} below ₹${freeThreshold} • No minimum items needed`
+  };
 }
 

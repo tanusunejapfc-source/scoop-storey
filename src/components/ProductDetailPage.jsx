@@ -24,6 +24,7 @@ import { soundFX } from '../utils/audio';
 import { lookupPincode } from '../utils/pincodeApi';
 import { useWishlist } from '../utils/wishlistStore';
 import { useReviews } from '../utils/reviewStore';
+import { usePaymentSettings, calculateShippingFee, getShippingPolicyText } from '../utils/paymentStore';
 import WhatsAppIcon from './WhatsAppIcon';
 import { MYSTERY_SCOOP_CATEGORIES } from '../data/storeData';
 
@@ -158,6 +159,9 @@ export default function ProductDetailPage({
 
   const activeRating = productReviewSummary.total > 0 ? productReviewSummary.average : (product?.rating || 4.9);
   const activeReviewsCount = productReviews.length > 0 ? productReviews.length : (product?.reviewsCount || 124);
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingPolicy = calculateShippingFee(1, (product?.priceINR || product?.price || 0) * quantity, paymentSettings);
+  const shippingCopy = getShippingPolicyText(paymentSettings);
 
   // Smooth touch & mouse swipe for image carousel
   const [touchDelta, setTouchDelta] = useState(0);
@@ -271,8 +275,8 @@ export default function ProductDetailPage({
 
   const isJewelry = JEWELRY_CATEGORIES.has(product.category) || JEWELRY_CATEGORIES.has(product.collection);
   const totalPrice = (product.priceINR || product.price || 0) * quantity;
-  const isFreeShippingItem = totalPrice >= 499;
-  const amountForFreeShipping = Math.max(0, 499 - totalPrice);
+  const isFreeShippingItem = shippingPolicy.isFreeShipping;
+  const amountForFreeShipping = shippingPolicy.amountNeeded;
   const specEntries = product.specifications ? Object.entries(product.specifications) : [];
 
   const toggleSection = (key) => {
@@ -678,7 +682,7 @@ export default function ProductDetailPage({
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-stone-200/80 dark:border-stone-800 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
                 <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Free ₹499+</span>
+                <span>{shippingCopy.shortBadge}</span>
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-stone-200/80 dark:border-stone-800 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
                 <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
@@ -944,7 +948,7 @@ export default function ProductDetailPage({
               <div className="grid grid-cols-2 gap-2.5">
                 <a
                   href={`https://wa.me/918199922653?text=${encodeURIComponent(
-                    `Hi Scoop Storey! 🎀 Mujhe "${product.name}" (${selectedColor?.name || 'Standard'}) ke baare me inquiry karni hai. (COD Available • Free Shipping ₹499+)`
+                    `Hi Scoop Storey! 🎀 Mujhe "${product.name}" (${selectedColor?.name || 'Standard'}) ke baare me inquiry karni hai. (COD Available • ${shippingCopy.shortBadge})`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1189,7 +1193,7 @@ export default function ProductDetailPage({
                 </button>
                 {openSections.shipping && (
                   <div className="px-4 pb-4 space-y-1.5 text-xs text-stone-600 dark:text-stone-300 animate-fadeIn">
-                    <p>• <strong>Shipping:</strong> FREE Express Delivery on orders ₹499+ (Flat ₹49 below ₹499).</p>
+                    <p>• <strong>Shipping:</strong> {shippingCopy.bannerText}.</p>
                     <p>• <strong>Payment Options:</strong> 100% Prepaid UPI (Free Mystery Charm), Partial COD, and Full Cash on Delivery.</p>
                     <p>• <strong>ASMR Reel Packing:</strong> Request an Instagram Reel packing video for your order inside checkout!</p>
                   </div>

@@ -11,6 +11,7 @@ import {
   Sliders 
 } from 'lucide-react';
 import { soundFX } from '../utils/audio';
+import { usePaymentSettings, getShippingPolicyText } from '../utils/paymentStore';
 import InstagramIcon from './InstagramIcon';
 import WhatsAppIcon from './WhatsAppIcon';
 
@@ -40,6 +41,8 @@ const FAQS = [
 ];
 
 export default function Footer({ onOpenAdmin, onOpenTracking, onOpenPolicy }) {
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingCopy = getShippingPolicyText(paymentSettings);
   const [openFaq, setOpenFaq] = useState(null);
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -97,9 +100,9 @@ export default function Footer({ onOpenAdmin, onOpenTracking, onOpenPolicy }) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-display font-bold text-sm text-neutral-900 dark:text-white">
-                Free Delivery Above ₹499
+                {shippingCopy.isAlwaysFree ? 'Free Delivery Across India' : `Free Delivery Above ₹${shippingCopy.freeThreshold}`}
               </div>
-              <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Flat ₹49 below ₹499 • No minimum items needed</div>
+              <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{shippingCopy.subText}</div>
             </div>
           </div>
 
@@ -171,7 +174,14 @@ export default function Footer({ onOpenAdmin, onOpenTracking, onOpenPolicy }) {
             <h4 className="font-display font-bold text-base text-neutral-900 dark:text-white mb-2">
               Store Rules & FAQs
             </h4>
-            {FAQS.map((faq, idx) => (
+            {FAQS.map((faq, idx) => {
+              const answerText =
+                idx === 0
+                  ? shippingCopy.isAlwaysFree
+                    ? 'No! There is no minimum item requirement — you can checkout with even a single product. All orders get 100% FREE Delivery across India with zero extra shipping fee!'
+                    : `No! There is no minimum item requirement — you can checkout with even a single product. All orders of ₹${shippingCopy.freeThreshold} or more get 100% FREE Delivery across India. For orders below ₹${shippingCopy.freeThreshold}, a flat shipping charge of ₹${shippingCopy.feeBelow} is added.`
+                  : faq.a;
+              return (
               <div
                 key={idx}
                 className="rounded-2xl glass-panel border border-pink-100 dark:border-pink-900/30 overflow-hidden text-xs"
@@ -189,11 +199,12 @@ export default function Footer({ onOpenAdmin, onOpenTracking, onOpenPolicy }) {
                 </button>
                 {openFaq === idx && (
                   <div className="p-3.5 pt-0 text-neutral-600 dark:text-neutral-400 leading-relaxed border-t border-pink-50 dark:border-pink-950/50">
-                    {faq.a}
+                    {answerText}
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* VIP Newsletter & Free Gift (Right 3 cols) */}

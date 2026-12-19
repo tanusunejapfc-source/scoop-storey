@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { soundFX } from '../utils/audio';
 import { useWishlist } from '../utils/wishlistStore';
+import { usePaymentSettings, getShippingPolicyText } from '../utils/paymentStore';
 import InstagramIcon from './InstagramIcon';
 import WhatsAppIcon from './WhatsAppIcon';
 import MiniScoopIcon from './MiniScoopIcon';
@@ -64,6 +65,8 @@ export default function Navbar({
   onOpenWishlist
 }) {
   const { wishlistCount } = useWishlist();
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingCopy = getShippingPolicyText(paymentSettings);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -166,7 +169,19 @@ export default function Navbar({
     { label: 'Reviews', fullLabel: 'Customer Reviews', href: '#reviews', icon: '⭐' }
   ];
 
-  const activeAnnouncement = ANNOUNCEMENTS[announcementIndex];
+  const rawAnnouncement = ANNOUNCEMENTS[announcementIndex];
+  const activeAnnouncement =
+    rawAnnouncement.id === 1
+      ? {
+          ...rawAnnouncement,
+          title: shippingCopy.isAlwaysFree
+            ? 'Free Shipping Across India on All Orders • Cash on Delivery Available'
+            : `Free Shipping Across India on Orders ₹${shippingCopy.freeThreshold}+ • Cash on Delivery Available`,
+          mobileTitle: shippingCopy.isAlwaysFree
+            ? 'COD Available • 100% Free Shipping'
+            : `COD Available • Free Shipping ₹${shippingCopy.freeThreshold}+`
+        }
+      : rawAnnouncement;
   const hasCustom = customAnnouncement && customAnnouncement.enabled && customAnnouncement.text?.trim();
 
   const themeGradients = {
@@ -249,7 +264,12 @@ export default function Navbar({
             <div className="hidden sm:flex items-center justify-center gap-3 md:gap-4 flex-wrap text-white">
               <div className="flex items-center gap-1.5">
                 <span>✨</span>
-                <span><strong>Notice:</strong> 10% off on prepaid orders • Free delivery on orders ₹499+</span>
+                <span>
+                  <strong>Notice:</strong> 10% off on prepaid orders •{' '}
+                  {shippingCopy.isAlwaysFree
+                    ? '100% Free delivery on all orders'
+                    : `Free delivery on orders ₹${shippingCopy.freeThreshold}+`}
+                </span>
               </div>
               <span className="text-white/60">•</span>
               <div className="flex items-center gap-1.5">

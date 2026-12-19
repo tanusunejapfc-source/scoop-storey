@@ -13,6 +13,7 @@ import {
   MessageCircle
 } from 'lucide-react';
 import { soundFX } from '../utils/audio';
+import { usePaymentSettings, getShippingPolicyText } from '../utils/paymentStore';
 import WhatsAppIcon from './WhatsAppIcon';
 
 const FAQ_CATEGORIES = [
@@ -98,11 +99,26 @@ const FAQS_DATA = [
 ];
 
 export default function StoreFAQ() {
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingCopy = getShippingPolicyText(paymentSettings);
   const [activeCategory, setActiveCategory] = useState('care');
   const [searchQuery, setSearchQuery] = useState('');
   const [openIndex, setOpenIndex] = useState(0);
 
-  const filteredFaqs = FAQS_DATA.filter(faq => {
+  const filteredFaqs = FAQS_DATA.map((faq) => {
+    if (faq.category === 'orders' && faq.q.includes('shipping & order policy')) {
+      return {
+        ...faq,
+        q: shippingCopy.isAlwaysFree
+          ? 'What is the shipping & order policy?'
+          : `What is the shipping & order policy (Free Shipping ₹${shippingCopy.freeThreshold}+)?`,
+        a: shippingCopy.isAlwaysFree
+          ? 'There is no minimum item requirement! You can order even a single product. Delivery is 100% FREE across India on ALL orders.'
+          : `There is no minimum item requirement! You can order even a single product. Delivery is 100% FREE across India on all orders of ₹${shippingCopy.freeThreshold} or above. For orders under ₹${shippingCopy.freeThreshold}, a flat shipping charge of ₹${shippingCopy.feeBelow} is added.`
+      };
+    }
+    return faq;
+  }).filter(faq => {
     const matchesCat = searchQuery.trim() ? true : faq.category === activeCategory;
     const q = searchQuery.toLowerCase().trim();
     if (!q) return matchesCat;

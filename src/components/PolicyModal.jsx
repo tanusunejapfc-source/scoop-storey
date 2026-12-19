@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
 import { soundFX } from '../utils/audio';
+import { usePaymentSettings, getShippingPolicyText } from '../utils/paymentStore';
 
 export default function PolicyModal({ isOpen, onClose, initialTab = 'shipping' }) {
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingCopy = getShippingPolicyText(paymentSettings);
   const [activeTab, setActiveTab] = useState(initialTab);
 
   React.useEffect(() => {
@@ -99,10 +102,12 @@ export default function PolicyModal({ isOpen, onClose, initialTab = 'shipping' }
               <div className="p-4 rounded-2xl bg-pink-50/70 dark:bg-pink-950/30 border border-pink-200/60 dark:border-pink-900/40 space-y-1.5">
                 <h4 className="font-display font-extrabold text-sm text-[#E60067] dark:text-pink-400 flex items-center gap-2">
                   <Truck className="w-4 h-4" />
-                  <span>Free Express Delivery on Orders ₹499+ (Flat ₹49 Below)</span>
+                  <span>{shippingCopy.bannerText}</span>
                 </h4>
                 <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                  Every order on Scoop Storey of ₹499 and above is eligible for 100% FREE delivery anywhere in India. For orders below ₹499, a flat shipping charge of ₹49 is added. There is no minimum order item count!
+                  {shippingCopy.isAlwaysFree
+                    ? 'Every order on Scoop Storey qualifies for 100% FREE delivery anywhere in India with zero extra shipping fee — and there is no minimum order item count!'
+                    : `Every order on Scoop Storey of ₹${shippingCopy.freeThreshold} and above is eligible for 100% FREE delivery anywhere in India. For orders below ₹${shippingCopy.freeThreshold}, a flat shipping charge of ₹${shippingCopy.feeBelow} is added. There is no minimum order item count!`}
                 </p>
               </div>
 

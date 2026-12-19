@@ -3273,6 +3273,174 @@ export default function AdminPanel({
                       )}
                     </div>
 
+                    {/* 5. Delivery Charges & Free Shipping Policy */}
+                    <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#1E172E] border border-pink-200/80 dark:border-pink-900/50 shadow-xs space-y-4">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <Truck className="w-4 h-4 text-[#E60067]" />
+                          <h3 className="font-display font-bold text-sm text-neutral-900 dark:text-white">
+                            Delivery Charges &amp; Free Shipping Policy
+                          </h3>
+                        </div>
+                        <span
+                          className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                            paymentForm.deliveryChargeEnabled !== false &&
+                            Number(paymentForm.deliveryFeeBelowThreshold ?? 49) > 0 &&
+                            Number(paymentForm.freeDeliveryThreshold ?? 499) > 0
+                              ? 'bg-pink-100 text-[#E60067] dark:bg-pink-950/60 dark:text-pink-300'
+                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}
+                        >
+                          {paymentForm.deliveryChargeEnabled !== false &&
+                          Number(paymentForm.deliveryFeeBelowThreshold ?? 49) > 0 &&
+                          Number(paymentForm.freeDeliveryThreshold ?? 499) > 0
+                            ? `₹${paymentForm.deliveryFeeBelowThreshold ?? 49} Below ₹${paymentForm.freeDeliveryThreshold ?? 499}`
+                            : '100% Free Delivery (All Orders)'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        Control whether customers pay a standard delivery charge on small orders, or turn this off to offer 100% Free Delivery on every order regardless of cart value.
+                      </p>
+
+                      <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-pink-50/70 dark:bg-neutral-900/60 border border-pink-200/70 dark:border-neutral-700 cursor-pointer">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={paymentForm.deliveryChargeEnabled !== false}
+                            onChange={(e) => {
+                              const enabled = e.target.checked;
+                              setPaymentForm({
+                                ...paymentForm,
+                                deliveryChargeEnabled: enabled,
+                                deliveryFeeBelowThreshold:
+                                  enabled && Number(paymentForm.deliveryFeeBelowThreshold) === 0
+                                    ? 49
+                                    : paymentForm.deliveryFeeBelowThreshold ?? 49
+                              });
+                            }}
+                            className="w-4 h-4 rounded accent-[#E60067]"
+                          />
+                          <div>
+                            <span className="text-xs font-bold text-neutral-900 dark:text-white block">
+                              Charge Delivery Fee Below ₹{paymentForm.freeDeliveryThreshold ?? 499}
+                            </span>
+                            <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Uncheck to remove the ₹{paymentForm.deliveryFeeBelowThreshold ?? 49} delivery charge completely across checkout &amp; storefront
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+
+                      {paymentForm.deliveryChargeEnabled !== false && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                          <div>
+                            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1.5 block">
+                              Delivery Fee Below Threshold (₹)
+                            </label>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <input
+                                type="number"
+                                min="0"
+                                max="499"
+                                value={paymentForm.deliveryFeeBelowThreshold ?? 49}
+                                onChange={(e) =>
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    deliveryFeeBelowThreshold: Math.max(0, Number(e.target.value) || 0)
+                                  })
+                                }
+                                className="w-24 px-3 py-2 rounded-xl border border-pink-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-sm font-bold outline-none focus:border-pink-400"
+                              />
+                              <div className="flex flex-wrap gap-1.5">
+                                {[0, 29, 39, 49, 69, 99].map((fee) => (
+                                  <button
+                                    key={fee}
+                                    type="button"
+                                    onClick={() =>
+                                      setPaymentForm({
+                                        ...paymentForm,
+                                        deliveryFeeBelowThreshold: fee
+                                      })
+                                    }
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                      Number(paymentForm.deliveryFeeBelowThreshold ?? 49) === fee
+                                        ? 'bg-[#E60067] text-white border-[#E60067]'
+                                        : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700'
+                                    }`}
+                                  >
+                                    {fee === 0 ? 'Free (₹0)' : `₹${fee}`}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1.5 block">
+                              Free Delivery Minimum Order (₹)
+                            </label>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <input
+                                type="number"
+                                min="0"
+                                max="4999"
+                                value={paymentForm.freeDeliveryThreshold ?? 499}
+                                onChange={(e) =>
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    freeDeliveryThreshold: Math.max(0, Number(e.target.value) || 0)
+                                  })
+                                }
+                                className="w-24 px-3 py-2 rounded-xl border border-pink-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-sm font-bold outline-none focus:border-pink-400"
+                              />
+                              <div className="flex flex-wrap gap-1.5">
+                                {[299, 399, 499, 699, 999].map((limit) => (
+                                  <button
+                                    key={limit}
+                                    type="button"
+                                    onClick={() =>
+                                      setPaymentForm({
+                                        ...paymentForm,
+                                        freeDeliveryThreshold: limit
+                                      })
+                                    }
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                      Number(paymentForm.freeDeliveryThreshold ?? 499) === limit
+                                        ? 'bg-purple-600 text-white border-purple-600'
+                                        : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700'
+                                    }`}
+                                  >
+                                    ₹{limit}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/70 dark:border-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-300 flex items-center justify-between gap-2 flex-wrap">
+                        <span>
+                          {paymentForm.deliveryChargeEnabled === false ||
+                          Number(paymentForm.deliveryFeeBelowThreshold ?? 49) === 0 ||
+                          Number(paymentForm.freeDeliveryThreshold ?? 499) === 0 ? (
+                            <>
+                              <strong className="text-emerald-600 dark:text-emerald-400">Active Rule:</strong>{' '}
+                              100% Free Delivery on ALL orders (₹0 shipping fee added below ₹{paymentForm.freeDeliveryThreshold ?? 499}).
+                            </>
+                          ) : (
+                            <>
+                              <strong className="text-[#E60067] dark:text-pink-400">Active Rule:</strong>{' '}
+                              Flat <strong>₹{paymentForm.deliveryFeeBelowThreshold ?? 49}</strong> delivery fee below{' '}
+                              <strong>₹{paymentForm.freeDeliveryThreshold ?? 499}</strong> • Free shipping on orders{' '}
+                              <strong>₹{paymentForm.freeDeliveryThreshold ?? 499}+</strong>.
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
                     {/* Action Buttons */}
                     <div className="flex items-center gap-3">
                       <button

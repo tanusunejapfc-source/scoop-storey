@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, ShoppingBag, Check, Sparkles, ArrowRight, Tag } from 'lucide-react';
 import { soundFX } from '../utils/audio';
+import { usePaymentSettings, getShippingPolicyText } from '../utils/paymentStore';
 
 const TRENDING_SEARCHES = [
   'Bow Heart Pendant',
@@ -19,6 +20,8 @@ export default function GlobalSearchModal({
   onSelectProduct,
   onAddToCart
 }) {
+  const { settings: paymentSettings } = usePaymentSettings();
+  const shippingCopy = getShippingPolicyText(paymentSettings);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [justAddedId, setJustAddedId] = useState(null);
@@ -265,7 +268,7 @@ export default function GlobalSearchModal({
 
         {/* Modal Footer Note */}
         <div className="p-3 bg-pink-50/70 dark:bg-neutral-900 border-t border-pink-100 dark:border-neutral-800 text-center text-[11px] text-neutral-600 dark:text-neutral-300 font-medium">
-          <span>✨ Free Express Delivery on orders ₹499+ (Flat ₹49 below) • No minimum order limit</span>
+          <span>✨ {shippingCopy.bannerText} • No minimum order limit</span>
         </div>
 
       </div>
